@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.*_cache/
+.hypothesis/
+.coverage*
+report.json
+*.tmp
+pytest-cache-files-*/
+URLens.zip
+node_modules/
+*.tgz
