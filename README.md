@@ -144,10 +144,14 @@ environment. Static URL checks cannot guarantee SSRF protection.
 ```python
 from urlens import GuardedClient
 
+
 def build_client(resolver, pinned_tls):
     return GuardedClient(
-        allow=("docs.example.org",), resolve=resolver, connect=pinned_tls,
-        base="https://docs.example.org/guide/", max_redirects=0,
+        allow=("docs.example.org",),
+        resolve=resolver,
+        connect=pinned_tls,
+        base="https://docs.example.org/guide/",
+        max_redirects=0,
     )
 ```
 
