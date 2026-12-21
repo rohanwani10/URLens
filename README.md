@@ -2,12 +2,50 @@
 
 Offline URL analysis for Code Olympics Winter 2026 · Precision
 
+## Run the test suite
+
+Install uv and Node.js 24. From a fresh checkout, run this single command.
+
+```sh
+uv run --locked verify.py
+```
+
+uv provisions Python 3.12 and the locked dependencies on first use. The JavaScript
+bundles are committed, so verification needs no npm install or running server.
+The command runs pytest, measures branch coverage, checks JavaScript syntax and
+conformance, and runs seeded fuzz and mutation tests. It writes `report.json`.
+See [PrecisionLab](#precisionlab) for the independent fixtures and pass criteria.
+
+## Edge cases
+
+| Input | Expected behavior | Regression test |
+| --- | --- | --- |
+| Empty URL without a base, malformed IPv6, invalid base | Report the failing source, parser state and error code | [test_inspect_rejects_invalid_urls](tests/test_hostile.py) |
+| Ports 65535, 65536 and 100000 | Accept only 65535, including with leading zeros | [test_boundaries](tests/test_precision.py) |
+| Octal IPv4 at and above the 32-bit maximum | Normalize the maximum to 255.255.255.255 and reject overflow | [test_boundaries](tests/test_precision.py) |
+| `https://trusted.example@0x7f.1:443/x/../y` | Identify 127.0.0.1 as the host and block by policy | [test_ambiguous_authority](tests/test_hostile.py) |
+| Million-character path | Return `input-limit` during preprocessing | [test_million_character_path](tests/test_hostile.py) |
+| URL, base or comparison with 4096 or 4097 Unicode scalars | Accept 4096 and return HTTP 422 above it | [test_unicode_scalar_limit](tests/test_hostile.py) |
+| Allowlist with 33 entries, 255-character entries or non-ASCII entries | Return HTTP 422 | [test_allowlist_limits](tests/test_hostile.py) |
+| Malformed JSON, invalid UTF-8 or duplicate keys | Return HTTP 400 | [test_malformed_json](tests/test_hostile.py), [test_duplicate_json](tests/test_precision.py) |
+| 32 or 33 nested JSON containers, including empty ones | Allow 32 through JSON validation and reject 33 with HTTP 400 | [test_container_depth](tests/test_hostile.py) |
+| JSON body of 2,000,000 or 2,000,001 bytes | Accept the first and return HTTP 413 for the second | [test_request_bytes](tests/test_hostile.py) |
+
+Try `uv run --locked python -m urlens inspect https://example.org:65536`.
+The CLI prints the JSON report with error code `port-range` and exits with
+status 1. Invalid bases and comparison URLs also cause exit 1. A successfully
+parsed URL can still be blocked by policy and exit 0. The HTTP analysis endpoint
+reports URL parse errors in the JSON result. See [Design and scope](#design-and-scope)
+for browser differences and unsupported operations.
+
 ## Integrate the standalone parser
 
 [Developer guide](http://127.0.0.1:8742/developers/) | [Python API](PARSER.md) |
 [JavaScript and TypeScript API](js/README.md) | [Release checks](RELEASING.md)
 
-From the extracted project root, use the package for your language.
+For a source checkout, first [build the release packages](RELEASING.md).
+The generated `dist/` directory is excluded from Git. From the project root,
+install the package for your language into your application environment.
 
 ```sh
 python -m pip install ./dist/urlens_parser-1.1.0-py3-none-any.whl
@@ -20,20 +58,16 @@ expose URL, parse and validate, with no service calls. The separate optional
 Python guard requires Node and application-supplied adapters. Use a clean
 environment when upgrading from SDK 1.0.0.
 
-## Run
+## Run the playground
 
-Install uv and Node.js 24. Start in this directory. uv provisions Python 3.12
-and the locked dependencies on first run.
+Start the local server from the repository root.
 
 ```sh
-uv run --locked verify.py
 uv run --locked uvicorn urlens.api:app --port 8742
 ```
 
 Open [the playground](http://127.0.0.1:8742/) or
-[API docs](http://127.0.0.1:8742/docs). Verification runs pytest, branch
-measurement, JavaScript syntax validation and both the seeded fuzz and mutation
-campaigns. It writes report.json for the dashboard. Run
+[API docs](http://127.0.0.1:8742/docs). Run
 `uv run --locked fuzz.py` to repeat just the fuzz campaign. CI also checks
 formatting, Ruff and mypy.
 
