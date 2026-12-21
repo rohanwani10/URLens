@@ -9,3 +9,4 @@ pytest-cache-files-*/
 URLens.zip
 node_modules/
 *.tgz
+dist/

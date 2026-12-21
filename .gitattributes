@@ -1,0 +1,4 @@
+tests/wpt.json -text
+*.py text eol=lf
+*.js text eol=lf
+tests/idna.json -text

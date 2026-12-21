@@ -1,0 +1,1 @@
+Run uv run verify.py with Python 3.12 and Node 22+ before submitting. Keep parser independent of runtime adapters and UI. Never fetch input destinations. Preserve upstream fixtures, independent assertions and failures. Update DEVELOPMENT_STATUS.md with measured results and scope changes.
