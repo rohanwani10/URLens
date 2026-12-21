@@ -192,6 +192,12 @@ This set emphasizes drive letters, file origins and single-letter schemes.
 The counts describe these cases on Windows. All three browsers rejected
 the separate 1,126 invalid host inputs and passed the playground checks.
 
+CI runs the browser suite on Windows Server 2025 and the core verification
+job on Linux. To reproduce the [eight Linux browser disagreements](https://github.com/rohanwani10/URLens/actions/runs/50725841423),
+select **Precision → Run workflow → ubuntu-24.04** in GitHub Actions.
+The same assertions apply on both platforms. Playwright 1.56.1 cannot install
+its browser builds on Ubuntu 26.04.
+
 ### Check a URL in the current browser
 
 In **Runtimes**, compare the browser's interpretation of the raw input with

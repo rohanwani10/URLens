@@ -1,11 +1,22 @@
 name: Precision
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      browser_runner:
+        description: Browser test platform
+        type: choice
+        default: windows-2025
+        options:
+          - windows-2025
+          - ubuntu-24.04
 permissions:
   contents: read
 jobs:
   browsers:
-    # Playwright 1.56.1 provides Linux dependencies and browser builds for Noble.
-    runs-on: ubuntu-24.04
+    # The drive-letter corpus targets Windows. Keep Linux reproducible on Noble.
+    runs-on: ${{ inputs.browser_runner || 'windows-2025' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -13,7 +24,9 @@ jobs:
           node-version: 24
       - uses: astral-sh/setup-uv@v6
       - run: npm ci --prefix js
-      - run: node js/node_modules/playwright/cli.js install --with-deps --only-shell chromium firefox webkit
+      - if: runner.os == 'Linux'
+        run: node js/node_modules/playwright/cli.js install-deps chromium firefox webkit
+      - run: node js/node_modules/playwright/cli.js install --only-shell chromium firefox webkit
       - run: uv run --locked browser_check.py
       - uses: actions/upload-artifact@v4
         if: always()
