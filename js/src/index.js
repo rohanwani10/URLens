@@ -147,15 +147,20 @@ export function domainToASCII(input) {
   // The ASCII shortcut applies only when the entire domain is ASCII.
   let domain = input.toLowerCase();
   if (/[^\x00-\x7f]/.test(input)) {
-    domain = input.split(/[.\u3002\uff0e\uff61]/).map((label) => {
-      const result = toASCII(label, { checkBidi: true, checkJoiners: true });
-      if (result !== null) return result;
-      if (/^xn--/i.test(label)) fail("invalid-ace");
-      // Attribute a failure to joiners only if all other checks passed.
-      if (/[\u200c\u200d]/.test(label) && toASCII(label, { checkBidi: true }) !== null)
-        fail("domain-joiner");
+    // Bidi validation depends on sibling labels. Only diagnose individual
+    // labels after the complete domain has failed.
+    const options = { checkBidi: true, checkJoiners: true };
+    domain = toASCII(input, options);
+    if (domain === null) {
+      for (const label of input.split(/[.\u3002\uff0e\uff61]/)) {
+        if (toASCII(label, options) !== null) continue;
+        if (/^xn--/i.test(label)) fail("invalid-ace");
+        if (/[\u200c\u200d]/.test(label) && toASCII(label, { checkBidi: true }) !== null)
+          fail("domain-joiner");
+        break;
+      }
       fail("domain-idna");
-    }).join(".");
+    }
   }
   if (forbidden.test(domain) || /[\x00-\x20%\x7f]/.test(domain))
     fail("domain-invalid");

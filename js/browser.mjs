@@ -1,6 +1,7 @@
 import { chromium, firefox, webkit } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { conflictChanges, unmatchedFields } from "./browser-audit.mjs";
 
 const rows = JSON.parse(readFileSync(0, "utf8"));
 const hostCases = JSON.parse(readFileSync(new URL("../tests/host_regressions.json", import.meta.url), "utf8"));
@@ -145,9 +146,14 @@ for (const engine of [chromium, firefox, webkit]) {
 // Keep platform-specific differences visible. Independently require Node
 // agreement and check each field for unanimous browser contradictions.
 const failures = [];
+const conflicts = [];
 for (const [index, [value, base, python]] of rows.entries()) {
   const node = nodeResult(value, base);
   const browsers = observations[index];
+  if (browsers.length === 3 && new Set(browsers.map(pair => JSON.stringify(pair))).size > 1) {
+    const [chromium, firefox, webkit] = browsers;
+    conflicts.push({value, base, python, node, chromium, firefox, webkit});
+  }
   for (const field of [0, 1]) {
     if (browsers.length !== 3 || python[field] !== node[field] ||
         (python[field] !== browsers[0][field] &&
@@ -157,5 +163,24 @@ for (const [index, [value, base, python]] of rows.entries()) {
   }
 }
 writeFileSync("browser-failures.json", JSON.stringify(failures, null, 2));
+writeFileSync("browser-conflicts.json", JSON.stringify(conflicts, null, 2));
+console.log(conflicts.length, "inputs with conflicting native browser results. See browser-conflicts.json");
+if (observations.every(pairs => pairs.length === 3)) {
+  const unmatched = rows.flatMap(([value, base, python], index) => {
+    const [chromium, firefox, webkit] = observations[index];
+    const row = {value, base, python, chromium, firefox, webkit};
+    const fields = unmatchedFields(row);
+    return fields.length ? [{...row, fields}] : [];
+  });
+  writeFileSync("browser-unmatched.json", JSON.stringify(unmatched, null, 2));
+  console.log(unmatched.length, "inputs with no exact browser match. See browser-unmatched.json");
+  if (process.platform === "win32") {
+    const expected = JSON.parse(readFileSync(new URL("../tests/browser_windows.json", import.meta.url), "utf8"));
+    const changes = conflictChanges(expected, conflicts);
+    writeFileSync("browser-changes.json", JSON.stringify(changes, null, 2));
+    console.log(changes.length, "changed Windows conflicts. See browser-changes.json");
+    if (changes.length) process.exitCode = 1;
+  }
+}
 assert.equal(failures.length, 0, "See browser-failures.json");
 console.log("Node and unanimous browser field checks passed");

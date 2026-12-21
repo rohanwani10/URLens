@@ -14,6 +14,20 @@ on:
 permissions:
   contents: read
 jobs:
+  host-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --locked audit_hosts.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-host-audit
+          path: dist/testcase-replay*.json
   browsers:
     # The drive-letter corpus targets Windows. Keep Linux reproducible on Noble.
     runs-on: ${{ inputs.browser_runner || 'windows-2025' }}

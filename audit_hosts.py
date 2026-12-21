@@ -120,13 +120,19 @@ def main():
                     js_error=code,
                 )
             )
-    report = dict(total=len(rows), fields=fields, rows=failures)
+    version = subprocess.check_output(["node", "--version"], text=True).strip()
+    report = dict(node_version=version, total=len(rows), fields=fields, rows=failures)
     Path("dist").mkdir(exist_ok=True)
-    Path("dist/testcase-replay.json").write_text(
-        json.dumps(report, indent=2), encoding="ascii"
-    )
+    for suffix in ("", f"-{version}"):
+        Path(f"dist/testcase-replay{suffix}.json").write_text(
+            json.dumps(report, indent=2), encoding="ascii"
+        )
     print(
-        len(rows), "cases,", len(failures), "differences. See dist/testcase-replay.json"
+        version,
+        len(rows),
+        "cases,",
+        len(failures),
+        "differences. See dist/testcase-replay.json",
     )
     if failures or len(rows) != 24866:
         raise SystemExit(1)

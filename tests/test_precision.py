@@ -237,6 +237,8 @@ def test_domain_corpus():
 
 
 def test_parser_contract():
+    # A decoded RTL label requires bidi checks even on its ASCII siblings.
+    assert not parse("https://1.xn--4db.é/")["ok"]
     # Decoded "_é" is permitted by non-strict URL host processing. Include
     # another Unicode label so the all-ASCII shortcut cannot mask this case.
     result = parse("https://xn--_-bga.é/")

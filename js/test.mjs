@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
+import { conflictChanges, unmatchedFields } from "./browser-audit.mjs";
 import * as esm from "./lib/index.js";
 import * as browser from "../web/developers/urlens.js";
 const cjs = createRequire(import.meta.url)("./lib/index.cjs");
@@ -16,12 +17,41 @@ const urls = load("wpt"),
 const failures = [];
 const hostCases = load("host_regressions");
 const boundaries = load("browser_boundaries");
+{
+  const windows = load("browser_windows");
+  assert.equal(windows.length, 309);
+  const [value, base, python, chromium, firefox, webkit] = windows[0];
+  const row = {value, base, python, chromium, firefox, webkit};
+  const expected = windows.slice(0, 1);
+  assert.deepEqual(conflictChanges(expected, [row]), []);
+  assert.equal(conflictChanges(expected, []).length, 1);
+  assert.equal(conflictChanges([], [row]).length, 1);
+  assert.equal(conflictChanges(expected, [{...row, base: null}]).length, 2);
+  assert.equal(conflictChanges(expected, [{...row, firefox: chromium}]).length, 1);
+  assert.throws(() => conflictChanges([...expected, ...expected], []), /Duplicate/);
+  assert.deepEqual(unmatchedFields(row), ["combination"]);
+  assert.deepEqual(unmatchedFields({...row, firefox: python}), []);
+  assert.deepEqual(unmatchedFields({...row, python: ["file:///x", "null"]}), ["href"]);
+  assert.deepEqual(unmatchedFields({...row, python: [null, null]}), ["href", "origin"]);
+}
 assert.equal(boundaries.length, 14);
 assert.equal(new Set(hostCases.map(([value]) => value)).size, 1126);
 assert.equal(urls.length, 987);
 assert.equal(domains.length, 2676);
 for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
   const { parse, URL: Link, validate, URLParseError } = lib;
+  for (const rtl of ["א", "ا"]) {
+    for (const sibling of ["1", "-"]) {
+      for (const labels of [[rtl, sibling], [sibling, rtl]]) {
+        const result = parse("https://" + labels.join("。") + ".test/");
+        assert.deepEqual(result.error, {code: "domain-idna", source: "input", state: "host"});
+      }
+    }
+  }
+  assert.equal(parse("https://1.example/").ok, true);
+  assert.equal(parse("https://a1.א/").href, "https://a1.xn--4db/");
+  assert.equal(parse("https://1.xn--4db.é/").ok, false);
+  assert.equal(parse("https://\u{3e8ac}.א/").href, "https://xn--t92s.xn--4db/");
   for (const [value, base, href, origin] of boundaries) {
     const result = parse(value, base);
     assert.equal(result.ok, href !== null);

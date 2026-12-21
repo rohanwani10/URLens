@@ -82,7 +82,15 @@ def hostname(raw, special):
     return ipv4(domain)
 
 
-def _ascii_label(raw: str) -> str:
+def _check_direction(label: str) -> None:
+    # Unicode 18 DerivedBidiClass assigns L to these Plane 3 ideographs
+    # and Small Seal characters. Python 3.12's Unicode 15 database lacks
+    # some of them. Use a class representative only for the bidi check.
+    bidi = re.sub("[\U00030000-\U00033479\U0003d000-\U0003fc3f]", "L", label)
+    idna.core.check_bidi(bidi, check_ltr=True)
+
+
+def _unicode_label(raw: str) -> str:
     label = idna.uts46_remap(raw, std3_rules=False)
     if label.startswith("xn--"):
         decoded = label[4:].encode("ascii").decode("punycode")
@@ -92,13 +100,13 @@ def _ascii_label(raw: str) -> str:
     if label.isascii():
         return label
     idna.core.check_initial_combiner(label)
-    # Python's older Unicode database lacks direction data for newer LTR scalars.
+    # Preserve the label-specific error before checking joiner context.
     if any(unicodedata.bidirectional(c) in ("R", "AL", "AN") for c in label):
-        idna.core.check_bidi(label)
+        _check_direction(label)
     for i, c in enumerate(label):
         if c in "\u200c\u200d" and not idna.core.valid_contextj(label, i):
             raise ValueError("domain-joiner")
-    return "xn--" + label.encode("punycode").decode()
+    return label
 
 
 def domain_to_ascii(data: str) -> str:
@@ -108,12 +116,25 @@ def domain_to_ascii(data: str) -> str:
         labels = []
         for raw in re.split("[.\u3002\uff0e\uff61]", data):
             try:
-                labels.append(_ascii_label(raw))
+                labels.append(_unicode_label(raw))
             except ValueError:
                 if raw[:4].lower() == "xn--":
                     raise ValueError("invalid-ace") from None
                 raise
-        domain = ".".join(labels)
+        # UTS #46 applies RFC 5893 to every nonempty label of a Bidi domain,
+        # including LTR siblings of a decoded right-to-left A-label.
+        if any(
+            unicodedata.bidirectional(c) in ("R", "AL", "AN")
+            for label in labels
+            for c in label
+        ):
+            for label in labels:
+                if label:
+                    _check_direction(label)
+        domain = ".".join(
+            label if label.isascii() else "xn--" + label.encode("punycode").decode()
+            for label in labels
+        )
     if any(c in FORBIDDEN + "%" or ord(c) < 33 or ord(c) == 127 for c in domain):
         raise ValueError("domain-invalid")
     return domain

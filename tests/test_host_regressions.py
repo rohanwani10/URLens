@@ -32,3 +32,24 @@ def test_host_rejection(value, code):
 )
 def test_host_controls(host, expected):
     assert parse("https://" + host)["href"] == "https://" + expected + "/"
+
+
+@pytest.mark.parametrize("rtl", ["א", "ا"])
+@pytest.mark.parametrize("sibling", ["1", "-"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_bidi_siblings(rtl, sibling, reverse):
+    labels = [rtl, sibling] if reverse else [sibling, rtl]
+    result = parse("https://" + "。".join(labels) + ".test/")
+    assert result["ok"] is False
+    assert result["error"] == {
+        "state": "host",
+        "source": "input",
+        "code": "domain-idna",
+    }
+
+
+def test_bidi_controls():
+    assert parse("https://1.example/")["ok"]
+    assert parse("https://a1.א/")["href"] == "https://a1.xn--4db/"
+    assert not parse("https://1.xn--4db.é/")["ok"]
+    assert parse("https://\U0003e8ac.א/")["href"] == "https://xn--t92s.xn--4db/"

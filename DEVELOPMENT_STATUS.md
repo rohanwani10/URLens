@@ -1,5 +1,66 @@
 # URLens development status
 
+## Windows browser regression checks
+
+The browser harness now checks the exact 309 conflicting inputs and outputs
+against a snapshot of the prior Windows report, including resolved conflicts.
+The snapshot measures changes only. It cannot establish parser correctness.
+The parser and upstream fixtures are unchanged by this work.
+
+Local verification with Python 3.12.12 and Node 24.20.0 passed 1,340 tests
+with zero skips, all measured branches and 357/357 mutations. Default
+Playwright passed with zero snapshot changes. Strict mode exited 1 with
+308 Chromium, 82 Firefox and 166 WebKit differences out of 453 cases each.
+All three playgrounds and 1,126 host cases per browser passed.
+
+The new browser-unmatched.json report identified 75 pairs matched only
+field by field and three hrefs matched by no browser. The latter were
+`file:..` against `file:///C:` and `./C|/..` against `file://server/a` and
+`file:///`. Both SDKs agreed with Node on all three.
+
+## Domain-wide bidirectional validation and strict checks
+
+Both parsers now validate every nonempty sibling label in a bidirectional
+domain after Unicode mapping and Punycode decoding. Eight new negative
+cases cover numeric and hyphen siblings of Hebrew and Arabic labels.
+Controls cover valid siblings, decoded RTL labels and newer Plane 3
+characters. The original upstream fixtures and strict comparisons remain intact.
+
+The strict replay passed all 24,866 cases on Node 26.15.1. The previous
+runtime, Node 24.20.0, accepted 14 inputs rejected by both SDKs. The
+version-specific reports retain both results. A new CI job uses the pinned
+runtime for this audit alongside the existing Node 24 jobs. Hosted execution
+of these changes is pending.
+
+All 309 inputs differing from at least one native browser also produced
+conflicting answers between browsers. The new browser-conflicts.json
+shows each engine's unmodified result. For an empty reference against
+`file:///C:/x`, Chromium and WebKit returned origin `file://` and Firefox
+returned `null`. The strict command still exited 1 with 308 Chromium,
+82 Firefox and 166 WebKit differences. The default browser job passed locally.
+
+Rebuilt the local SDK 1.0.0 wheel with README metadata and verified all
+eight payload files remained byte-identical. The original is preserved in
+`dist/originals/`. The unchanged wildcard Twine check passed all five
+archives. Docker, isolated packaging, both benchmarks and the default suite
+passed locally. The sustained loopback run under concurrent testing checked
+103,235 responses in 120.01 seconds at 860.2 requests/s with 17.15 ms p95.
+
+## Local test rerun on e48e643
+
+Windows, Python 3.12.12 and Node 24.20.0. Default verification passed
+1,331 tests with no skips and detected 352/352 mutations. The default
+browser suite, bundle rebuild, CLI examples, lint, formatting, typing,
+Docker smoke test and isolated package checks passed. Strict comparisons
+still exited 1 with six Node differences and 308 Chromium, 82 Firefox
+and 166 WebKit differences. The Ubuntu replay was not rerun.
+
+The wildcard Twine check failed on an older local 1.0.0 SDK wheel missing
+its long description and content type. All four newly built Python 1.1.0
+distributions passed strict validation. Both loopback benchmarks passed.
+The 120.01-second run checked 62,670 responses at 522.2 requests/s and
+28.0 ms p95 while other tests ran concurrently.
+
 ## README refresh
 
 Rechecked the documentation against the CLI, production routes and saved
@@ -172,15 +233,15 @@ Production traffic and sustained multi-worker loads remain untested.
 
 ## Verification
 
-Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0. See report.json for exact changes, outcomes, branch counts and fixture results.
+Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0 and 26.15.1. See report.json for the Node 26 run.
 
 | Check | Result |
 | --- | --- |
-| pytest | 1,331 passed, no skips |
+| pytest | 1,340 passed, no skips |
 | Host regressions | 1,126 / 1,126 in Python and per JavaScript build |
 | WPT URL constructor | 987 / 987 |
 | WPT IDNA conversion | 2,676 / 2,676 |
-| SpecCore branches | 138 / 138 |
+| SpecCore branches | 144 / 144 |
 | Python public API branches | 4 / 4 |
 | JavaScript per build (ESM, CommonJS, browser module under Node) | 987 URL and 2,676 domain cases passed |
 | Seeded Python and JavaScript result parity | 8,000 / 8,000 |
@@ -189,8 +250,8 @@ Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0. See report.json for exact cha
 | Guard and simulation branches | 42 / 42 and 2 / 2 |
 | Security checks and SDK branches | 16 / 16 and 2 / 2 |
 | Named security scenarios | 23 / 23 |
-| Mutation detection | 352 / 352 (100%) |
-| Guided differential fuzz | 2,000 passed, 281 line transitions, 35 corpus entries, seed 2026 |
+| Mutation detection | 357 / 357 (100%) |
+| Guided differential fuzz | 2,000 passed, 294 line transitions, 35 corpus entries, seed 2026 |
 | Grammar fuzz | 10,000 passed, seed 2026 |
 | Ruff lint, formatting and mypy with untyped bodies checked | Passed |
 
@@ -199,7 +260,3 @@ Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0. See report.json for exact cha
 Track cross-engine differences on other platforms, expand mixed-direction IDNA checks across Unicode
 versions and measure multi-worker deployments. No input destinations were
 fetched. Static policy cannot guarantee SSRF protection.
-
-## AI assistance
-
-OpenAI Codex implemented the project and conducted the follow-up audit from the supplied brief. Web Platform Tests data and its license are from upstream. No independent human review or competition certification is claimed.
