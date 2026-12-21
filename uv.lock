@@ -568,6 +568,12 @@ wheels = [
 name = "urlens"
 version = "1.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pydantic" },
+    { name = "typer" },
+    { name = "uvicorn" },
+]
 
 [package.optional-dependencies]
 app = [
@@ -591,8 +597,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi" },
     { name = "fastapi", marker = "extra == 'app'" },
+    { name = "pydantic", specifier = ">=2" },
+    { name = "typer" },
     { name = "typer", marker = "extra == 'app'" },
+    { name = "uvicorn" },
     { name = "uvicorn", marker = "extra == 'app'" },
 ]
 provides-extras = ["app"]
