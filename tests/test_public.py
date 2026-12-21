@@ -46,3 +46,15 @@ def test_resolve_expanded_base(character, count):
     assert parse("child", page.href)["error"]["code"] == "input-limit"
     with pytest.raises(URLParseError, match="input-limit"):
         page.resolve("a" * 4097)
+
+
+@pytest.mark.parametrize("char,n", [("é", 679), ("é", 680), ("😀", 4071)])
+def test_blob_origin_after_expansion(char, n):
+    raw = "blob:https://example.org/" + char * n
+    assert URL(raw).origin == "https://example.org"
+    assert (
+        URL(raw).href
+        == "blob:https://example.org/"
+        + ("%C3%A9" if char == "é" else "%F0%9F%98%80") * n
+    )
+    assert parse(raw.ljust(4097, "x"))["error"]["code"] == "input-limit"

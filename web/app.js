@@ -504,9 +504,39 @@ async function render() {
       out.append(inspector(r, c), side);
     } else if (section === 1) {
       out.textContent = "Comparing runtimes…";
-      const rows = await api("matrix", proof.request);
+        const { url, base } = proof.request;
+        const [rows, { compareBrowser }] = await Promise.all([
+          api("matrix", proof.request),
+          import("/developers/browser.js"),
+        ]);
       if (id !== generation) return;
       out.replaceChildren();
+        const { native, differences, serialized, compatibleHref } =
+          compareBrowser(url, base, r);
+        const browser = card(
+          "This browser",
+          el("p", differences.length
+            ? "Differs on " + differences.join(", ")
+            : "Matches URLens on the original input"),
+          fields({
+            "Browser URL": native?.href ?? "Rejected",
+            "Browser origin": native?.origin ?? "Unavailable",
+            "URLens URL": r.href ?? "Rejected",
+            "URLens origin": r.origin ?? "Unavailable",
+          }),
+        );
+        browser.id = "browser-result";
+        if (r.ok) {
+          browser.append(el("p", compatibleHref
+            ? "The absolute URL preserves both the URL and origin strings in this browser."
+            : "This browser cannot reproduce both strings from the absolute URL."));
+          if (!compatibleHref)
+            browser.append(fields({
+              "Reparsed URL": serialized?.href ?? "Rejected",
+              "Reparsed origin": serialized?.origin ?? "Unavailable",
+            }));
+        }
+        out.append(browser);
       for (const [name, row] of Object.entries(rows))
         out.append(
           card(
@@ -647,6 +677,7 @@ async function render() {
             suite: data.suite,
             "Pytest cases": data.pytest?.tests ?? "Unmeasured",
             "Fuzz cases": data.fuzz?.passed ?? "Unmeasured",
+            "Guided comparisons": data.guided?.passed ?? "Unmeasured",
             ...Object.fromEntries(
               Object.entries(data.mutation?.families || {}).map(([key, v]) => [
                 key,

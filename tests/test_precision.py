@@ -1,5 +1,7 @@
 import json
 import socket
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from typer.testing import CliRunner
 
+from urlens import core
 from urlens.__main__ import cli
 from urlens.adapters import matrix
 from urlens.analysis import analyze
@@ -14,6 +17,36 @@ from urlens.api import app, replay
 from urlens.core import parse
 
 from .corpus import run
+
+
+@pytest.mark.parametrize(
+    "value,base,href,origin",
+    json.loads(Path(__file__).with_name("browser_boundaries.json").read_text("ascii")),
+)
+def test_browser_boundaries(value, base, href, origin):
+    result = parse(value, base)
+    assert result["ok"] == (href is not None)
+    assert result.get("href") == href
+    assert result.get("origin") == origin
+
+
+def test_numeric_conversion_budget():
+    """Check work done before range rejection, including stripped leading zeros."""
+    converted = []
+
+    def observe(text, radix=10):
+        converted.append((text, radix))
+        return int(text, radix)
+
+    # Only instrument the parser's conversions. The public range errors alone
+    # cannot distinguish early rejection from converting an oversized integer.
+    with patch.object(core, "int", observe, create=True):
+        assert core.parse("http://0100000000000/")["error"]["code"] == "ipv4-range"
+        assert core.parse("https://x:100000/")["error"]["code"] == "port-range"
+        assert converted == []
+        assert core.parse("http://0037777777777/")["href"] == "http://255.255.255.255/"
+        assert core.parse("https://x:00065535/")["href"] == "https://x:65535/"
+        assert converted == [("37777777777", 8), ("65535", 10)]
 
 
 def test_wpt():
@@ -204,6 +237,10 @@ def test_domain_corpus():
 
 
 def test_parser_contract():
+    # Decoded "_é" is permitted by non-strict URL host processing. Include
+    # another Unicode label so the all-ASCII shortcut cannot mask this case.
+    result = parse("https://xn--_-bga.é/")
+    assert result["ok"] and result["href"] == "https://xn--_-bga.xn--9ca/"
     assert not parse("!https://example.org")["ok"]
     assert parse("https://a/a!")["href"] == "https://a/a!"
     assert parse("https://a/C:/../b")["href"] == "https://a/b"

@@ -494,6 +494,9 @@ nav svg {
 #out[data-view="1"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+#browser-result {
+  grid-column: 1 / -1;
+}
 .stack {
   display: grid;
   gap: 16px;

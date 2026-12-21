@@ -9,6 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from tests import corpus
+from tests import test_host_regressions as hosts
 from tests import test_precision as suite
 from urlens import analysis, core
 
@@ -65,7 +66,11 @@ def changes(node):
 
 def check(module):
     if module.__name__ == core.__name__:
-        with patch.object(suite, "parse", module.parse):
+        with (
+            patch.object(suite, "parse", module.parse),
+            patch.object(suite, "core", module),
+        ):
+            suite.test_numeric_conversion_budget()
             suite.test_limits()
             suite.test_parser_contract()
             suite.test_file_and_form()
@@ -73,6 +78,9 @@ def check(module):
                 suite.test_boundaries(*args)
             assert not corpus.run(module.parse)["failures"]
             assert not corpus.run_idna(module.domain_to_ascii)["failures"]
+            with patch.object(hosts, "parse", module.parse):
+                for value, code in hosts.CASES:
+                    hosts.test_host_rejection(value, code)
     else:
         with (
             patch.object(suite, "analyze", module.analyze),

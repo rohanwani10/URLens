@@ -144,17 +144,19 @@ function ipv6(raw) {
   );
 }
 export function domainToASCII(input) {
-  const labels = input.split(/[.\u3002\uff0e\uff61]/);
-  const domain = labels
-    .map((label) => {
-      if (/^[\x00-\x7f]*$/.test(label)) return label.toLowerCase();
-      if (/^xn--/i.test(label)) fail("invalid-ace");
+  // The ASCII shortcut applies only when the entire domain is ASCII.
+  let domain = input.toLowerCase();
+  if (/[^\x00-\x7f]/.test(input)) {
+    domain = input.split(/[.\u3002\uff0e\uff61]/).map((label) => {
       const result = toASCII(label, { checkBidi: true, checkJoiners: true });
-      if (result === null)
-        fail(/[\u200c\u200d]/.test(label) ? "domain-joiner" : "domain-idna");
-      return result;
-    })
-    .join(".");
+      if (result !== null) return result;
+      if (/^xn--/i.test(label)) fail("invalid-ace");
+      // Attribute a failure to joiners only if all other checks passed.
+      if (/[\u200c\u200d]/.test(label) && toASCII(label, { checkBidi: true }) !== null)
+        fail("domain-joiner");
+      fail("domain-idna");
+    }).join(".");
+  }
   if (forbidden.test(domain) || /[\x00-\x20%\x7f]/.test(domain))
     fail("domain-invalid");
   return domain;
@@ -251,6 +253,10 @@ function construct(input, base, step) {
     Array.from(input).length > 4096
   )
     fail("input-limit");
+  return constructChecked(input, base, step);
+}
+// A parser-generated blob path can expand beyond the raw input limit.
+function constructChecked(input, base, step) {
   if (/[\ud800-\udfff]/u.test(input)) fail("non-scalar");
   let s = input
     .replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "")
@@ -341,7 +347,7 @@ function serialize(r) {
 function origin(r) {
   if (r.scheme === "blob") {
     try {
-      r = construct(r.pathname, null, () => {});
+      r = constructChecked(r.pathname, null, () => {});
     } catch {
       return "null";
     }

@@ -14,10 +14,37 @@ const load = (name) =>
 const urls = load("wpt"),
   domains = load("idna");
 const failures = [];
+const hostCases = load("host_regressions");
+const boundaries = load("browser_boundaries");
+assert.equal(boundaries.length, 14);
+assert.equal(new Set(hostCases.map(([value]) => value)).size, 1126);
 assert.equal(urls.length, 987);
 assert.equal(domains.length, 2676);
 for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
   const { parse, URL: Link, validate, URLParseError } = lib;
+  for (const [value, base, href, origin] of boundaries) {
+    const result = parse(value, base);
+    assert.equal(result.ok, href !== null);
+    assert.deepEqual([result.href ?? null, result.origin ?? null], [href, origin]);
+  }
+  for (const [value, code] of hostCases) {
+    const r = parse(value);
+    if (r.ok || r.error.code !== code || r.error.source !== "input" || r.error.state !== "host")
+      failures.push([format, "host regression", value, code, r]);
+  }
+  for (const [host, expected] of [
+    ["xn--.test", "xn--.test"],
+    ["xn--tda.é", "xn--tda.xn--9ca"],
+    ["xn--_-bga.é", "xn--_-bga.xn--9ca"],
+    ["\u00adxn--tda.test", "xn--tda.test"],
+    ["क्\u200d.test", "xn--11b6iy14e.test"],
+  ]) assert.equal(parse("https://" + host).href, "https://" + expected + "/");
+  for (const [char, n] of [["é", 679], ["é", 680], ["😀", 4071]]) {
+    const raw = "blob:https://example.org/" + char.repeat(n);
+    assert.equal(new Link(raw).origin, "https://example.org");
+    assert.equal(new Link(raw).href, new URL(raw).href);
+    assert.equal(parse(raw + "x".repeat(4097 - [...raw].length)).error.code, "input-limit");
+  }
   const expanded = new Link("https://example.org/" + "é".repeat(700));
   assert.equal(expanded.href.length, 4220);
   assert.equal(expanded.resolve("child").href, "https://example.org/child");
@@ -75,6 +102,7 @@ for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
 console.log(
   JSON.stringify({
     constructors: urls.length,
+    hostRegressions: hostCases.length,
     domains: domains.length,
     formats: ["ESM", "CommonJS", "browser module"],
     failures,

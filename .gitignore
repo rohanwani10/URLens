@@ -4,6 +4,7 @@ __pycache__/
 .hypothesis/
 .coverage*
 report.json
+browser-*.json
 *.tmp
 pytest-cache-files-*/
 URLens.zip

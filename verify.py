@@ -118,6 +118,9 @@ def main():
         report["fuzz"] = json.loads(
             subprocess.check_output([sys.executable, "fuzz.py"], timeout=120)
         )
+        report["guided"] = json.loads(
+            subprocess.check_output([sys.executable, "guided.py"], timeout=120)
+        )
         m = json.loads(
             subprocess.check_output([sys.executable, "mutate.py"], timeout=180)
         )

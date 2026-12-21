@@ -36,7 +36,10 @@ def number(s):
     s = s.lstrip("0")
     if len(s) > 11:
         raise ValueError("ipv4-range")
-    return int(s or "0", radix)
+    value = int(s or "0", radix)
+    if value > 0xFFFFFFFF:
+        raise ValueError("ipv4-range")
+    return value
 
 
 def ipv4(domain):
@@ -79,27 +82,41 @@ def hostname(raw, special):
     return ipv4(domain)
 
 
+def _ascii_label(raw: str) -> str:
+    label = idna.uts46_remap(raw, std3_rules=False)
+    if label.startswith("xn--"):
+        decoded = label[4:].encode("ascii").decode("punycode")
+        if decoded.isascii() or idna.uts46_remap(decoded, std3_rules=False) != decoded:
+            raise ValueError("domain-idna")
+        label = decoded
+    if label.isascii():
+        return label
+    idna.core.check_initial_combiner(label)
+    # Python's older Unicode database lacks direction data for newer LTR scalars.
+    if any(unicodedata.bidirectional(c) in ("R", "AL", "AN") for c in label):
+        idna.core.check_bidi(label)
+    for i, c in enumerate(label):
+        if c in "\u200c\u200d" and not idna.core.valid_contextj(label, i):
+            raise ValueError("domain-joiner")
+    return "xn--" + label.encode("punycode").decode()
+
+
 def domain_to_ascii(data: str) -> str:
-    """UTS 46 mapping separate from URL host validity and numeric parsing."""
-    domain = idna.uts46_remap(data, std3_rules=False)
+    """The URL standard's ASCII shortcut applies to the entire domain."""
+    domain = data.lower()
+    if not data.isascii():
+        labels = []
+        for raw in re.split("[.\u3002\uff0e\uff61]", data):
+            try:
+                labels.append(_ascii_label(raw))
+            except ValueError:
+                if raw[:4].lower() == "xn--":
+                    raise ValueError("invalid-ace") from None
+                raise
+        domain = ".".join(labels)
     if any(c in FORBIDDEN + "%" or ord(c) < 33 or ord(c) == 127 for c in domain):
         raise ValueError("domain-invalid")
-    labels = []
-    for label in domain.split("."):
-        if not label.isascii():
-            if label.startswith("xn--"):
-                raise ValueError("invalid-ace")
-            idna.core.check_initial_combiner(label)
-            # Only RTL-containing labels require the per-label bidi check.
-            # Python's older UCD lacks direction data for newer LTR scalars.
-            if any(unicodedata.bidirectional(c) in ("R", "AL", "AN") for c in label):
-                idna.core.check_bidi(label)
-            for i, c in enumerate(label):
-                if c in "\u200c\u200d" and not idna.core.valid_contextj(label, i):
-                    raise ValueError("domain-joiner")
-            label = "xn--" + label.encode("punycode").decode()
-        labels.append(label)
-    return ".".join(labels)
+    return domain
 
 
 @dataclass
@@ -219,6 +236,11 @@ def construct(value, base, step):
     step("preprocess")
     if not isinstance(value, str) or len(value) > LIMIT:
         raise ValueError("input-limit")
+    return _construct(value, base, step)
+
+
+def _construct(value, base, step):
+    """Parse checked input or a parser-generated, percent-expanded blob path."""
     s = value.strip(TRIM).translate({9: None, 10: None, 13: None})
     if re.search("[\ud800-\udfff]", s):
         raise ValueError("non-scalar")
@@ -279,7 +301,7 @@ def construct(value, base, step):
 def origin(r):
     if r.scheme == "blob":
         try:
-            r = construct(r.pathname, None, lambda state: None)
+            r = _construct(r.pathname, None, lambda state: None)
         except ValueError:
             return "null"
         if r.scheme not in ("http", "https"):

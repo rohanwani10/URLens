@@ -1,0 +1,16 @@
+[
+  ["", "x://a", "x://a", "null"],
+  ["a", "x:abc", null, null],
+  ["D|", null, null, null],
+  ["D|/", "http://a/a", "http://a/D|/", "http://a"],
+  ["/C|/x", "http://a/a", "http://a/C|/x", "http://a"],
+  ["./C|/..", "x://a", "x://a/", "null"],
+  ["x:/..", "file:///C:/x", "x:/", "null"],
+  ["file:..", null, "file:///", "null"],
+  ["file://C:", null, "file:///C:", "null"],
+  ["..", "file:///C:", "file:///C:/", "null"],
+  ["..", "file://server/C:/x", "file://server/C:/", "null"],
+  ["", "file://server/a", "file://server/a", "null"],
+  ["http:/", "http://a/a", "http://a/", "http://a"],
+  ["https://a\u200d.test/a/%00", null, null, null]
+]

@@ -1,10 +1,137 @@
 # URLens development status
 
-## Documentation scope
+## README refresh
 
-The [README](README.md) now covers judging, limitations, integration and deployment.
-The Python package build extracts its parser and guard descriptions from the README.
-The npm package retains its own README. Runtime behavior and fixtures are unchanged.
+Rechecked the documentation against the CLI, production routes and saved
+browser reports. The README now separates default verification from strict
+comparisons and clarifies probe and metrics authentication. A fresh
+`uv run verify.py` on Python 3.12.12 and Node 24.20.0 passed all 1,331 tests
+with zero skips and detected all 352 mutations. This documentation update
+did not change runtime behavior, fixtures or tests.
+
+## Mutation and browser compatibility follow-up
+
+All 352 mutations were detected. The three former survivors failed explicit
+assertions. The numeric test observes integer conversion so it can distinguish
+early rejection of 12 octal digits or six port digits from a later range
+error. It also checks the largest valid values with leading zeros. A mixed
+Unicode host containing `xn--_-bga` exercises non-strict STD3 handling for
+decoded `_é`. Of all 352 mutations, 278 failed assertions and 74 raised
+other exceptions. The mutation operators and pass thresholds are unchanged.
+
+Fourteen independent boundary cases cover drive letters, file hosts,
+custom schemes, relative paths and an invalid joiner. The browser adapter
+runs separately from the parsers. It exposes native results and checks
+whether the serialized absolute URL preserves href and origin strings.
+The playground displays the original difference even if this second check
+passes. All 453 comparisons per engine include checks of the adapter.
+
+| Windows engine | Raw differences | Reproduced via absolute URL | Still incompatible |
+| --- | ---: | ---: | ---: |
+| Chromium 141 | 308 | 0 | 308 |
+| Firefox 142 | 82 | 15 | 67 |
+| WebKit 26 | 166 | 1 | 165 |
+
+The strict browser command still exits 1. No engine-specific result replaces
+the standard parser output. The separate strict 24,866-input replay still
+exits 1 for the six native Node differences documented below. The two SDKs
+agree throughout. All three engines passed the playground checks including
+the new browser comparison and rejected all 1,126 host regression cases.
+
+The Docker smoke test, isolated SDK installation checks, lint, formatting
+and mypy passed again. An eight-client loopback rerun checked 124,170
+responses in 120.01 seconds (1,034.7 requests/s, p95 12.16 ms) with
+persistent connections and a raised quota. Other local checks overlapped
+the run. These figures do not establish a production throughput limit.
+
+## Host audit follow-up
+
+The 1,126 frozen inputs match the original audit in order. Each has an
+explicit host rejection code, tested by Python and all three JavaScript
+builds. Before the fixes, 230 Python cases and 938 cases per JavaScript
+build failed. All now pass. Valid controls cover entirely ASCII hosts,
+valid Punycode in Unicode domains and a valid contextual joiner.
+
+The ASCII shortcut now applies to the whole domain. Both SDKs validate
+mapped Punycode labels, distinguish joiner-only failures from other IDNA
+errors and reject an overflowing IPv4 component before parsing later ones.
+Existing assertions, fixture bytes and strict checks were preserved.
+
+`uv run audit_hosts.py` replayed 24,866 inputs. SDK acceptance, href,
+origin, serialized search parameters and error codes agreed throughout.
+The strict replay exited 1 with six native Node differences in
+`dist/testcase-replay.json`. All 1,126 inputs were rejected by native
+Chromium, Firefox and WebKit and passed their browser SDK checks.
+
+The six labels combine U+05D0, U+0627 or U+0661 with U+094D and a final
+U+200C or U+200D. The final joiner has bidi class BN, which cannot end an
+RTL label. U+0661 also has an invalid starting class. The SDKs retain
+rejection under [RFC 5893 section 2](https://www.rfc-editor.org/rfc/rfc5893#section-2)
+and [UTS #46](https://www.unicode.org/reports/tr46/#Validity_Criteria).
+The separate 453-case browser comparison still fails strict equality
+with the counts below. The default browser gate and playground flows pass.
+
+The rebuilt image passed the isolated Docker smoke test. Rebuilt Python
+and npm packages passed isolated installation and consumer tests. The
+short benchmark checked 540 responses with p95 latencies of 20.52 ms
+(one analysis client), 14.00 ms (eight) and 58.89 ms (four matrix clients).
+
+## Original offline testcase audit before fixes
+
+The default verification rerun passed 185 tests, 23 security scenarios and
+both seeded fuzz runs. Strict browser checks again exited 1 with the same
+per-engine counts recorded below. No parser or test assertions changed.
+
+An additional 24,866 generated cases compared acceptance, href, origin and
+serialized search parameters across Python, the CommonJS build and Node 24.20.0.
+All 10,985 relative-reference and 49 blob cases agreed. The 5,832 numeric
+host cases agreed on these fields but produced 62 SDK error-code differences.
+Among 8,000 Unicode host cases, 69 were accepted only by Python, 38 by both
+SDKs but rejected by Node, and 6 only by Node. A further 951 rejections had
+different SDK error codes. The follow-up above records the disposition
+of all 113 acceptance discrepancies.
+
+Local audit output `dist/testcase-audit.json` contains all 1,126 differences
+with escaped input and actual results. This is a separate one-off audit,
+outside the default suite. Examples include `https://\u00adxn--a.test/`
+(Python alone accepts) and `https://a\u3002xn--.test/` (Node alone rejects).
+
+## Hackathon follow-up
+
+Both SDKs now apply the 4,096-scalar input limit before parsing. Blob origin
+extraction uses the already checked, percent-expanded path internally.
+The old 705-character failure now returns `https://example.org` in both
+SDKs. Regression tests cover 679 and 680 copies of é, 4,071 emoji and
+oversized raw inputs. Upstream fixtures and the original assertions are intact.
+
+The default verification command now also runs a seeded Python parser
+fuzzer that retains new line transitions, compares results with native Node
+and reduces counterexamples. The optional Playwright job runs separately
+from core verification. The webhook registration preview demonstrates
+offline partner allowlisting in FastAPI. It performs no delivery.
+
+## Browser results on Windows
+
+Both SDKs agreed with native Node on all 453 inputs. All three engines
+passed the playground flows for normalization, rejection, recovery, evidence
+verification and tampering. The SDKs matched every field on which the three
+engines agreed unanimously. Strict cross-engine equality failed. Only 144
+cases matched all three browsers on both href and origin.
+
+| Playwright engine | Cases differing from URLens | href differences | Origin differences |
+| --- | ---: | ---: | ---: |
+| Chromium 141.0.7390.37 | 308 | 184 | 307 |
+| Firefox 142.0.1 | 82 | 82 | 0 |
+| WebKit 26.0 | 166 | 12 | 166 |
+
+Counts overlap. The set intentionally emphasizes file paths and single-letter
+schemes. Chromium treated many `x:` references as Windows drives. Chromium
+and WebKit returned `file://` for many origins where Node and URLens returned
+`null`. Firefox dropped some file hosts. Chromium also accepted a joiner
+in nine host cases rejected by the other engines. These results describe
+the tested versions and inputs only. The default CI gate checks native
+Node and unanimous browser fields independently. Use `--strict` to reproduce
+the per-engine failures. All mismatches are recorded in browser JSON reports.
 
 ## Local benchmarks
 
@@ -18,9 +145,17 @@ are short-run observations and exclude gateway and TLS costs.
 | analyze | 8 | 400 | 716.6, 729.3 | 14.04, 13.49 |
 | matrix | 4 | 40 | 80.2, 74.1 | 61.74, 64.22 |
 
-The Docker image passed readiness, authentication and Node checks with no
+A separate 120.02-second Windows run with eight persistent loopback clients
+checked 114,691 analysis responses on one worker (955.6 requests/s,
+13.87 ms p95, raised quota). The initial sustained test using a fresh
+connection per request exhausted Windows ephemeral ports (10048). Sustained
+mode now reuses connections. The short benchmark above still opens fresh
+connections.
+
+In earlier testing the Docker image passed readiness, authentication and Node checks with no
 external network, a read-only filesystem and all Linux capabilities dropped.
-Both Python distributions and the npm package passed isolated install checks.
+Both Python distributions and the npm package were rebuilt after the blob
+fix and passed isolated installation and consumer checks.
 Hosted CI, production traffic and sustained multi-worker loads remain untested.
 
 ## Verification
@@ -29,10 +164,11 @@ Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0. See report.json for exact cha
 
 | Check | Result |
 | --- | --- |
-| pytest | 174 passed, no skips |
+| pytest | 1,331 passed, no skips |
+| Host regressions | 1,126 / 1,126 in Python and per JavaScript build |
 | WPT URL constructor | 987 / 987 |
 | WPT IDNA conversion | 2,676 / 2,676 |
-| SpecCore branches | 130 / 130 |
+| SpecCore branches | 138 / 138 |
 | Python public API branches | 4 / 4 |
 | JavaScript per build (ESM, CommonJS, browser module under Node) | 987 URL and 2,676 domain cases passed |
 | Seeded Python and JavaScript result parity | 8,000 / 8,000 |
@@ -41,13 +177,16 @@ Windows, CPython 3.12.12, uv 0.10.5, Node 24.20.0. See report.json for exact cha
 | Guard and simulation branches | 42 / 42 and 2 / 2 |
 | Security checks and SDK branches | 16 / 16 and 2 / 2 |
 | Named security scenarios | 23 / 23 |
-| Mutation detection | 335 / 337 (99.41%) |
+| Mutation detection | 352 / 352 (100%) |
+| Guided differential fuzz | 2,000 passed, 281 line transitions, 35 corpus entries, seed 2026 |
 | Grammar fuzz | 10,000 passed, seed 2026 |
 | Ruff lint, formatting and mypy with untyped bodies checked | Passed |
 
 ## Remaining work
 
-Two redundant early range guard mutations survived. Their later numeric checks still reject out-of-range values. The pinned corpora cover a subset of the standard. Extend mixed-script IDNA testing, add coverage-guided fuzzing and browser automation. No network destination access is performed. Static policy cannot guarantee SSRF protection.
+Track cross-engine differences on other platforms, expand mixed-direction IDNA checks across Unicode
+versions and measure multi-worker deployments. No input destinations were
+fetched. Static policy cannot guarantee SSRF protection.
 
 ## AI assistance
 

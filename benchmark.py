@@ -1,5 +1,6 @@
 """Loopback-only HTTP benchmark. Credentials are generated in memory for each run."""
 
+import argparse
 import json
 import os
 import secrets
@@ -17,13 +18,18 @@ from urlens.production import create_app
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--seconds", type=int, choices=range(1, 3601), metavar="1..3600"
+    )
+    seconds = parser.parse_args().seconds
     key = secrets.token_urlsafe(32)
     with patch.dict(
         os.environ,
         URLENS_KEYS=json.dumps([key]),
         URLENS_MONITOR_KEY=secrets.token_urlsafe(32),
     ):
-        app = create_app(rpm=5000)
+        app = create_app(rpm=1000000 if seconds else 5000)
     config = uvicorn.Config(
         app,
         log_level="warning",
@@ -46,8 +52,8 @@ def main() -> None:
             if not server.started:
                 raise RuntimeError("Local server startup failed")
 
-            def request(route: str) -> float:
-                conn = HTTPConnection("127.0.0.1", port, timeout=15)
+            def request(route: str, persistent: HTTPConnection | None = None) -> float:
+                conn = persistent or HTTPConnection("127.0.0.1", port, timeout=15)
                 start = perf_counter()
                 try:
                     conn.request(
@@ -66,8 +72,43 @@ def main() -> None:
                     elif data["result"]["href"] != "https://example.org/b?q=1":
                         raise RuntimeError("Invalid normalized URL")
                 finally:
-                    conn.close()
+                    if persistent is None:
+                        conn.close()
                 return (perf_counter() - start) * 1000
+
+            if seconds:
+                start = perf_counter()
+
+                def exercise(_):
+                    samples = []
+                    conn = HTTPConnection("127.0.0.1", port, timeout=15)
+                    try:
+                        while perf_counter() - start < seconds:
+                            samples.append(request("analyze", conn))
+                    finally:
+                        conn.close()
+                    return samples
+
+                with ThreadPoolExecutor(8) as pool:
+                    samples = [
+                        t for batch in pool.map(exercise, range(8)) for t in batch
+                    ]
+                elapsed = perf_counter() - start
+                print(
+                    json.dumps(
+                        dict(
+                            route="analyze",
+                            concurrency=8,
+                            seconds=round(elapsed, 2),
+                            requests=len(samples),
+                            requests_per_second=round(len(samples) / elapsed, 1),
+                            p95_ms=round(
+                                quantiles(samples, n=100, method="inclusive")[94], 2
+                            ),
+                        )
+                    )
+                )
+                return
 
             for route, workers, count in [
                 ("analyze", 1, 100),

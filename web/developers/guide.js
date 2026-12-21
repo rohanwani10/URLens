@@ -26,10 +26,10 @@ const snippets = {
   ],
   Browser: [
     "Copy these files from the submission into your static directory. Serve over HTTP and use a module script.",
-    "web/developers/urlens.js\nweb/developers/NOTICES.txt",
+    "web/developers/urlens.js\nweb/developers/browser.js\nweb/developers/NOTICES.txt",
     moduleSample.replace("urlens-parser", "./urlens.js"),
-    "Display the normalized value as plain text in an existing output element.",
-    'import { parse } from "./urlens.js";\n\nconst result = parse("https://example.org:99999");\ndocument.querySelector("output").textContent =\n  result.ok ? result.href : result.error.code;',
+    "Display the absolute URL only when this browser preserves its URL and origin strings. This checks compatibility only.",
+    'import { parse } from "./urlens.js";\nimport { compareBrowser } from "./browser.js";\n\nconst input = "http:/";\nconst base = "http://a/a";\nconst result = parse(input, base);\nconst check = compareBrowser(input, base, result);\ndocument.querySelector("output").textContent =\n  check.compatibleHref ?? "No matching browser URL";',
   ],
 };
 function show(name) {
