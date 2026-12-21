@@ -156,7 +156,12 @@ In earlier testing the Docker image passed readiness, authentication and Node ch
 external network, a read-only filesystem and all Linux capabilities dropped.
 Both Python distributions and the npm package were rebuilt after the blob
 fix and passed isolated installation and consumer checks.
-Hosted CI, production traffic and sustained multi-worker loads remain untested.
+The [first hosted browser run](https://github.com/rohanwani10/URLens/actions/runs/50725348614)
+passed verification but failed during Playwright installation. The browser
+job now pins Ubuntu 24.04. Playwright 1.56.1's platform dry run listed
+downloads for all three engines on 24.04 and none on 26.04. Local verification
+passed 1,331 tests and detected 352 of 352 mutations after the workflow change.
+Production traffic and sustained multi-worker loads remain untested.
 
 ## Verification
 

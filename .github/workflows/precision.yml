@@ -4,7 +4,8 @@ permissions:
   contents: read
 jobs:
   browsers:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 provides Linux dependencies and browser builds for Noble.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
