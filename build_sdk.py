@@ -26,9 +26,12 @@ def build(kind: str) -> None:
             shutil.copyfile(ROOT / "urlens" / (name + ".py"), package / (name + ".py"))
         if parser:
             (package / "py.typed").touch()
-        shutil.copyfile(
-            ROOT / ("PARSER.md" if parser else "SECURITY_COVERAGE.md"),
-            root / "README.md",
+        # Package only the relevant public instructions from the project README.
+        heading = "Python parser" if parser else "Python guard"
+        readme = (ROOT / "README.md").read_text(encoding="utf8")
+        section = readme.split(f"### {heading}\n", 1)[1].split("\n### ", 1)[0]
+        (root / "README.md").write_text(
+            f"# URLens {heading}\n\n{section.strip()}\n", encoding="utf8"
         )
         (root / "pyproject.toml").write_text(
             f"""[project]

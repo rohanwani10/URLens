@@ -1,207 +1,225 @@
 # URLens
 
-Offline URL analysis for Code Olympics Winter 2026 · Precision
+**Code Olympics Winter 2026 · Precision** · Offline URL parser and test suite
 
-## Run the test suite
+What host does `https://trusted.example@0x7f.1:443/x/../y` actually name?
+URLens reads `trusted.example` as the username, converts the numeric host to
+`127.0.0.1`, removes the default port and resolves the path to `/y`.
+Parsing succeeds. The destination policy blocks it. The CLI, playground and
+tests do this without fetching the destination.
 
-Install uv and Node.js 24. From a fresh checkout, run this single command.
+## Run the tests
+
+Install **uv** and **Node.js 24**. Run one command from the repository root.
 
 ```sh
 uv run --locked verify.py
 ```
 
-uv provisions Python 3.12 and the locked dependencies on first use. The JavaScript
-bundles are committed, so verification needs no npm install or running server.
-The command runs pytest, measures branch coverage, checks JavaScript syntax and
-conformance, and runs seeded fuzz and mutation tests. It writes `report.json`.
-See [PrecisionLab](#precisionlab) for the independent fixtures and pass criteria.
+uv provisions Python 3.12 and the locked dependencies on first use. The
+JavaScript bundles are included. No npm install, API keys, Docker or running
+server are needed. The command prints the result and writes `report.json`
+with fixture failures, coverage, fuzz seed and individual mutation outcomes.
 
-## Edge cases
+| Latest verified run | Result |
+| --- | ---: |
+| pytest | 174 passed, 0 skipped |
+| Upstream URL constructor cases | 987 / 987 |
+| Upstream internationalized domain cases | 2,676 / 2,676 |
+| Seeded fuzz cases | 10,000 passed |
+| Branch coverage in the nine measured modules | 100% |
+| Deliberate code changes detected | 335 / 337 |
 
-| Input | Expected behavior | Regression test |
-| --- | --- | --- |
-| Empty URL without a base, malformed IPv6, invalid base | Report the failing source, parser state and error code | [test_inspect_rejects_invalid_urls](tests/test_hostile.py) |
-| Ports 65535, 65536 and 100000 | Accept only 65535, including with leading zeros | [test_boundaries](tests/test_precision.py) |
-| Octal IPv4 at and above the 32-bit maximum | Normalize the maximum to 255.255.255.255 and reject overflow | [test_boundaries](tests/test_precision.py) |
-| `https://trusted.example@0x7f.1:443/x/../y` | Identify 127.0.0.1 as the host and block by policy | [test_ambiguous_authority](tests/test_hostile.py) |
-| Million-character path | Return `input-limit` during preprocessing | [test_million_character_path](tests/test_hostile.py) |
-| URL, base or comparison with 4096 or 4097 Unicode scalars | Accept 4096 and return HTTP 422 above it | [test_unicode_scalar_limit](tests/test_hostile.py) |
-| Allowlist with 33 entries, 255-character entries or non-ASCII entries | Return HTTP 422 | [test_allowlist_limits](tests/test_hostile.py) |
-| Malformed JSON, invalid UTF-8 or duplicate keys | Return HTTP 400 | [test_malformed_json](tests/test_hostile.py), [test_duplicate_json](tests/test_precision.py) |
-| 32 or 33 nested JSON containers, including empty ones | Allow 32 through JSON validation and reject 33 with HTTP 400 | [test_container_depth](tests/test_hostile.py) |
-| JSON body of 2,000,000 or 2,000,001 bytes | Accept the first and return HTTP 413 for the second | [test_request_bytes](tests/test_hostile.py) |
-
-Try `uv run --locked python -m urlens inspect https://example.org:65536`.
-The CLI prints the JSON report with error code `port-range` and exits with
-status 1. Invalid bases and comparison URLs also cause exit 1. A successfully
-parsed URL can still be blocked by policy and exit 0. The HTTP analysis endpoint
-reports URL parse errors in the JSON result. See [Design and scope](#design-and-scope)
-for browser differences and unsupported operations.
-
-## Integrate the standalone parser
-
-[Developer guide](http://127.0.0.1:8742/developers/) | [Python API](PARSER.md) |
-[JavaScript and TypeScript API](js/README.md) | [Release checks](RELEASING.md)
-
-For a source checkout, first [build the release packages](RELEASING.md).
-The generated `dist/` directory is excluded from Git. From the project root,
-install the package for your language into your application environment.
+## Try to break it
 
 ```sh
-python -m pip install ./dist/urlens_parser-1.1.0-py3-none-any.whl
-npm install ./dist/urlens-parser-1.1.0.tgz
+uv run --locked python -m urlens inspect "../a" --base "https://example.org/docs/"
+uv run --locked python -m urlens inspect "https://trusted.example@0x7f.1:443/x/../y"
+uv run --locked python -m urlens inspect "https://example.org:65536"
 ```
 
-The Python parser uses only idna. The JavaScript package includes its Unicode
-tables and supports browser ESM, Node ESM, CommonJS and typed imports. Both
-expose URL, parse and validate, with no service calls. The separate optional
-Python guard requires Node and application-supplied adapters. Use a clean
-environment when upgrading from SDK 1.0.0.
+The first resolves to `https://example.org/a`. The second shows why parsing
+and policy have separate results. The third exits **1** and includes this error
+in its JSON report.
 
-## Run the playground
+```json
+{"ok": false, "error": {"code": "port-range", "source": "input", "state": "port"}}
+```
 
-Start the local server from the repository root.
+`inspect` also exits 1 for an invalid base or comparison URL. A valid URL
+blocked by policy still exits 0. Use `diff` to compare Python and Node, or
+`check` to verify a saved report. Reports include the original inputs in plain
+text. The checksum detects edits but cannot establish authorship.
+
+## Edge cases and tests
+
+| Case | Expected behavior | Test |
+| --- | --- | --- |
+| Empty input without a base, missing IPv6 bracket, invalid base | Identify the source, parser state and error code | [CLI failures](tests/test_hostile.py) |
+| Ports `00065535`, `65536`, `100000` | Normalize the first to 65535 and reject the rest | [Numeric boundaries](tests/test_precision.py) |
+| Octal IPv4 at and above the 32-bit maximum | Accept `037777777777` and reject `040000000000` | [IPv4 boundaries](tests/test_precision.py) |
+| Credentials before a numeric loopback host | Parse the real host and block it | [Ambiguous authority](tests/test_hostile.py) |
+| Encoded parent segment followed by empty query and fragment | Shorten the path and preserve `?#` | [Path boundaries](tests/test_precision.py) |
+| A million-character path | Return `input-limit` during preprocessing | [Large inputs](tests/test_hostile.py) |
+| 4,096 vs 4,097 Unicode scalars in the URL, base or comparison | Accept the boundary and return HTTP 422 above it | [Unicode limits](tests/test_hostile.py) |
+| Percent encoding expands a valid base beyond 4,096 characters | Resolve from the parsed base while retaining raw input limits | [Python](tests/test_public.py) · [JavaScript](js/test.mjs) |
+| Broken JSON, invalid UTF-8, duplicate keys, 33 nested containers | Return HTTP 400, including for an empty innermost container | [JSON limits](tests/test_hostile.py) · [Duplicate keys](tests/test_precision.py) |
+| Local body above 2,000,000 bytes or production body above 131,072 bytes | Return HTTP 413 | [Local API](tests/test_hostile.py) · [Production API](tests/test_production.py) |
+| More than 32 allowlist entries, non-ASCII names or names over 254 characters | Return HTTP 422 | [Allowlist limits](tests/test_hostile.py) |
+| Edited evidence, changing DNS answers, private redirects | Reject the edited report or block the simulated request | [Replay](tests/test_precision.py) · [Guard](tests/test_guard.py) |
+
+## How correctness is checked
+
+- [The fixture runner](tests/corpus.py) compares acceptance and supplied fields
+  against pinned Web Platform Tests for [URL construction](https://github.com/web-platform-tests/wpt/blob/74846a081d792ea143b2ec6861b4f4e2abed79ca/url/resources/urltestdata.json)
+  and [domain conversion](https://github.com/web-platform-tests/wpt/blob/74846a081d792ea143b2ec6861b4f4e2abed79ca/url/resources/IdnaTestV2.json).
+  [Integrity tests](tests/test_precision.py) check the original bytes.
+  [Upstream license](tests/LICENSE.md).
+- [Handwritten tests](tests/test_precision.py) specify boundary results.
+  Hypothesis checks round trips and computes dotted IPv4 independently from
+  integer bytes. [Cross-language tests](tests/test_parity.py) compare 8,000
+  generated Python and JavaScript results. Agreement alone cannot prove correctness.
+- [Fuzzing](fuzz.py) uses seed 2026. [Mutation testing](mutate.py) changes one
+  parser or analysis expression at a time and reruns targeted checks. Two
+  mutations survived. They relax early digit limits for IPv4 and ports, where
+  later numeric bounds still reject the same values.
+- [Verification](verify.py) requires zero fixture mismatches, passing security
+  scenarios, at least 95% branch coverage per measured module and at least
+  90% mutation detection. Coverage excludes the browser UI.
+
+## Scope and limitations
+
+[Python](urlens/core.py) and [JavaScript](js/src/index.js) implement URL
+construction and serialization for HTTP(S), WS(S), FTP, file and custom
+schemes. [Runtime comparisons](urlens/adapters.py) run separately. The fixtures
+cover part of the [WHATWG URL standard](https://url.spec.whatwg.org/).
+Mixed-direction labels, unusual Punycode, Unicode versions and blob origins
+can differ from browsers. URL setters, mutable URLSearchParams, live blob
+registries, legacy encodings and navigation are outside scope.
+
+## Playground
 
 ```sh
 uv run --locked uvicorn urlens.api:app --port 8742
 ```
 
-Open [the playground](http://127.0.0.1:8742/) or
-[API docs](http://127.0.0.1:8742/docs). Run
-`uv run --locked fuzz.py` to repeat just the fuzz campaign. CI also checks
-formatting, Ruff and mypy.
+Open the [playground](http://127.0.0.1:8742/), [API docs](http://127.0.0.1:8742/docs)
+or [developer guide](http://127.0.0.1:8742/developers/). Try **Normalization**,
+**Loopback** and **Invalid port**. In **Evidence**, edit a saved result and
+verify it again. **Tests** displays the latest local report. Keep this
+unauthenticated server on loopback.
 
-Keep this local developer service on loopback. It has no authentication, tenant
-isolation or request rate limits.
+## Integration and deployment
 
-## Production API
+<details>
+<summary>Parser libraries and optional Python guard</summary>
 
-Docker starts the authenticated API only. See [deployment and monitoring](PRODUCTION.md)
-for required credentials, resource limits, isolation and rollback. Build and
-exercise an isolated container with temporary test credentials using
-`docker build -t urlens:smoke .` followed by `uv run --locked smoke_container.py`.
-Run `uv run --locked benchmark.py` for the separate loopback benchmark.
-Regression tests cover [production controls](tests/test_production.py) and
-[resolution of percent-expanded bases](tests/test_public.py).
+### Python parser
 
-## SSRF controls
+Install `urlens-parser` in a clean Python 3.12 environment. The standalone
+parser depends only on idna. It runs offline.
 
-Open Tests to replay security scenarios in Policy. See
-[security coverage and SDK](SECURITY_COVERAGE.md) for installation, lab mappings
-and application boundaries. The local API and CLI use supplied observations. The
-Python guard supports application-provided resolver and pinned TLS adapters. See
-[SSRF enforcement](SSRF.md) for integration requirements, deployment isolation
-and limitations.
+```python
+from urlens import URL, parse, validate
 
-## Real URL examples
+page = URL("../guide", "https://Example.org:443/docs/start")
+assert page.href == "https://example.org/guide"
+assert page.resolve("faq").pathname == "/faq"
+assert parse("https://example.org:65536")["error"]["code"] == "port-range"
+assert not validate("child")
+```
 
-The playground opens with Normalization. Select GitHub for default port
-handling. Select Wikipedia for UTF-8 encoding, Google Maps for plus versus
-percent-encoded spaces, YouTube for a timestamp parameter, or MDN for relative
-resolution with a fragment. Open Compare to compare the pair.
-tests/test_public_links.py reads the displayed inputs and checks independent
-expectations, policy, replay and Node agreement. No destinations are requested.
-These tests do not establish availability or site behavior.
+`parse` returns a result with `ok`, a trace and either parsed fields or an
+error. `URL` returns an immutable object or raises `URLParseError`. `validate`
+checks parseability only. Each raw URL, base or reference accepts up to 4,096
+Unicode scalars. Use `page.resolve` when percent encoding makes `page.href`
+too long to pass back as raw input. Never log sensitive URLs.
 
-## Demo
+### Python guard
 
-1. Choose Normalization. Inspect the removal of port 443 and the parent segment.
-   Open Trace and drag the slider. Choose Compare to see the canonical spelling.
-2. Choose Loopback. Open Runtimes to compare numeric host handling. Policy
-   blocks this destination even if you add it to the allowlist.
-3. Select Relative and inspect the inherited authority. Try Invalid port to see
-   a structured error. Paste a different base under options and press Analyze.
-4. In Evidence verify the JSON, edit a value and verify again. Download the
-   original only if its inputs are safe to share. Open Tests for the most recent
-   local report.
+The optional `urlens-sdk` extension requires the matching `urlens-parser`,
+Node.js 24 and trusted application adapters. Upgrade from 1.0.0 in a clean
+environment. Static URL checks cannot guarantee SSRF protection.
+
+```python
+from urlens import GuardedClient
+
+def build_client(resolver, pinned_tls):
+    return GuardedClient(
+        allow=("docs.example.org",), resolve=resolver, connect=pinned_tls,
+        base="https://docs.example.org/guide/", max_redirects=0,
+    )
+```
+
+Only pass explicit GET requests without inherited headers. Use an exact
+ASCII hostname allowlist. Supply all DNS answers and a connector that dials
+the approved numeric IP, verifies TLS for the original host and reports the
+actual peer before sending HTTP on that same connection. Disable automatic
+redirects, proxies and secondary DNS lookups. Enforce deadlines, response
+limits and independent egress controls. The guard executes the request through
+the adapter. Never fetch again from its report. A peer check cannot undo a
+connection already made by a faulty adapter.
+
+### JavaScript and TypeScript
+
+See the [npm package README](js/README.md) for ESM, CommonJS and browser
+imports. Serve the accompanying notices with the browser bundle.
+
+### Build and check packages
 
 ```sh
-uv run python -m urlens inspect ../a --base https://example.org/docs/ --other https://example.org/a --allow example.org > proof.json
-uv run python -m urlens check proof.json
-uv run python -m urlens diff http://0x7f.1
-uv run python -m urlens stats
+npm ci --prefix js
+npm run build --prefix js
+uv run --locked build_sdk.py
+cd js
+npm pack --pack-destination ../dist
+cd ..
+uv run --locked check_packages.py
 ```
 
-POST JSON to /api/analyze or /api/matrix. Only url is required. The matrix
-consumes url and base. POST the complete analysis object to /api/replay. GET
-/api/report returns measurements or a message before the first run.
+Install the relevant wheels or npm archive from `dist/`. The generated artifacts
+are excluded from Git. [CI](.github/workflows/precision.yml) also checks
+bundle reproducibility, formatting, typing and package metadata.
 
-```json
-{
-  "url": "../a",
-  "base": "https://example.org/docs/",
-  "other": "https://example.org/a",
-  "allow": ["example.org"]
-}
+</details>
+
+<details>
+<summary>Production API, isolation and benchmarks</summary>
+
+Docker starts `urlens.production:create_app` with one worker. Inject
+`URLENS_KEYS` as a JSON array of 1–64 independent bearer tokens and
+`URLENS_MONITOR_KEY` as a separate monitoring token. Generate each with
+`secrets.token_urlsafe(32)` and use a secret manager. Startup rejects missing
+or duplicate keys. Rotate by replacing secrets and rolling out new workers.
+
+```sh
+docker build -t urlens:smoke .
+uv run --locked smoke_container.py
+docker run --rm -p 127.0.0.1:8742:8000 --read-only --cap-drop=ALL --security-opt=no-new-privileges -e URLENS_KEYS -e URLENS_MONITOR_KEY urlens:smoke
 ```
 
-Invalid URLs are analysis results with ok=false. Invalid request shapes return
-422, malformed JSON, duplicate keys or nesting beyond 32 levels 400 and
-oversized bodies 413. Each URL, base or comparison is limited to 4096 Unicode
-scalar values. POST bodies are capped at 2,000,000 bytes. Supply up to 32 ASCII
-hostnames of at most 254 characters. An empty list imposes no host restriction.
+Use a TLS gateway with connection timeouts, global throttling and sensitive
+logging disabled. Restrict direct access and probes. Use separate deployments
+for tenant isolation. Deny outbound traffic for the offline service and verify
+[network policy](deny-egress.yaml) enforcement. Roll back to a verified
+authenticated image if checks fail.
 
-## Design and scope
+Send `Authorization: Bearer <token>` and `Content-Type: application/json` to
+`/api/analyze`, `/api/matrix`, `/api/replay` or `/api/simulate`. Analysis
+returns `ok=false` inside the result for invalid URLs. Simulation uses
+supplied observations. The playground and report routes are excluded.
 
-- SpecCore in urlens/core.py implements
-  [WHATWG URL](https://url.spec.whatwg.org/) constructor and serialization
-  behavior with explicit state transitions over chunks. TraceLens records
-  visited states, including path reductions, in execution order. It does not log
-  each character or every nonfatal validation warning. Scheme handling covers
-  HTTP(S), WS(S), FTP, file including drive letters, hierarchical custom schemes
-  and opaque paths. No OS file operations are involved. IPv6 uses ipaddress.
-  Domain conversion uses UTS 46 remapping, Unicode checks and Punycode. ASCII
-  labels avoid strict DNS length and ACE validation. Unusual mixed-direction
-  labels, Unicode version differences, nonstandard ACE and blob origins can
-  differ from browsers. Live blob registries, setters, legacy encodings, mutable
-  URLSearchParams and browser navigation are outside scope.
-- PolyParse in adapters.py invokes Node URL through fixed code with JSON stdin
-  and a two-second timeout. Python urlsplit/urljoin provides a second
-  independent interpretation. Rows compare acceptance, href and individual
-  authority, path and scheme fields. Rows distinguish absent and empty queries
-  and fragments. Brackets are restored around Python IPv6 hostnames before
-  comparison. Python is a splitter and can accept non-URLs. Missing Node is
-  marked unavailable. Runtime disagreements do not vote on correctness.
-- PolicyGuard evaluates the parsed record. Require HTTPS, no nondefault port or
-  credentials, multi-label DNS syntax, no local suffix or IP literal and
-  optional exact host membership after lowercasing and removing a terminal dot.
-  Use ASCII Punycode in allowlists. No destination requests, resolution or
-  redirects. A static allow cannot guarantee SSRF protection. DNS rebinding,
-  public names resolving privately, browser differences and redirects require
-  separate enforcement by the network client.
-- Equivalence compares complete serialized URLs, preserving query order, percent
-  escapes and empty delimiters. Invalid pairs return null. ProofCore uses sorted
-  compact ASCII JSON and SHA-256 over a versioned body. Replay recomputes the
-  whole document under the installed engine. The checksum is unsigned and cannot
-  establish authorship. Inputs, passwords and query values appear in clear text.
-  Runtime comparisons and clocks stay outside proofs.
-- FastAPI serves a dependency-free JS/CSS client to keep the UI usable without a
-  frontend build or CDN. Typer and HTTP share request validation. The Python
-  analysis core imports neither presentation layer. Portable AST mutations and
-  seeded grammar fuzzing avoid Unix process assumptions and native
-  instrumentation on Windows. These measure a narrower range than general
-  mutation and coverage-guided fuzzing.
+Each worker allows 120 requests per key per rolling minute, 16 active API
+handlers and four concurrent Node comparisons. Body reads time out after
+10 seconds. Node comparisons time out after two seconds. Missing Node results
+block guarded requests. Monitor HTTP 429 and 503, `GET /healthz`, `GET /readyz`
+and `GET /metrics` with the monitoring token. Counters and quotas reset on
+restart. Run `uv run --locked benchmark.py` for short loopback measurements.
 
-## PrecisionLab
+</details>
 
-tests/wpt.json is the
-[upstream constructor fixture](https://github.com/web-platform-tests/wpt/blob/74846a081d792ea143b2ec6861b4f4e2abed79ca/url/resources/urltestdata.json)
-with its license in tests/LICENSE.md. The integrity test pins its bytes. Every
-object counts. String comments are metadata. Compare acceptance, serialized href
-and supplied getters including origin and searchParams. The runner records
-failing indices and inputs. This fixture is one part of WPT.
+## Attribution
 
-The second pinned
-[IDNA fixture](https://github.com/web-platform-tests/wpt/blob/74846a081d792ea143b2ec6861b4f4e2abed79ca/url/resources/IdnaTestV2.json)
-is stored as tests/idna.json. Its object rows exercise domain conversion
-directly. An empty mapping is permitted at this layer. HTTP host parsing
-independently rejects empty domains. The upstream generator limits coverage of
-IPv4-like, STD3 and bidi cases.
-
-Verification enforces zero mismatches, 95% branch coverage per core module and
-90% mutation detection. Hypothesis checks round trips and independently computes
-dotted decimal from integer bytes. The report contains exact per-mutant changes,
-outcomes, measured coverage, runtime versions and the fuzz seed. See
-[the rubric audit](PRECISION_AUDIT.md) for mutation methodology and
-[development status](DEVELOPMENT_STATUS.md) for remaining limitations and AI
-disclosure.
+OpenAI Codex assisted with implementation and testing. Web Platform Tests
+fixtures retain their upstream license. [Development status](DEVELOPMENT_STATUS.md)
+records measured results and remaining verification limits.
