@@ -546,8 +546,8 @@ async function render() {
               row.version === "unavailable"
                 ? "Runtime unavailable"
                 : row.delta.length
-                  ? "Differs on " + row.delta.join(", ")
-                  : "Matches SpecCore",
+                  ? row.differences.map(d => d.field + " (" + d.severity + ") " + d.guidance).join(" ")
+                  : row.uncompared?.length ? "Matches compared fields. Unavailable: " + row.uncompared.join(", ") : "Matches SpecCore",
             ),
             fields(row.result),
           ),

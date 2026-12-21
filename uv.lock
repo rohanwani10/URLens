@@ -568,9 +568,10 @@ wheels = [
 name = "urlens"
 version = "1.1.0"
 source = { virtual = "." }
-dependencies = [
+
+[package.optional-dependencies]
+app = [
     { name = "fastapi" },
-    { name = "idna" },
     { name = "typer" },
     { name = "uvicorn" },
 ]
@@ -578,29 +579,35 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
+    { name = "fastapi" },
     { name = "httpx2" },
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi" },
-    { name = "idna", specifier = ">=3.10" },
     { name = "typer" },
     { name = "uvicorn" },
 ]
 
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'app'" },
+    { name = "typer", marker = "extra == 'app'" },
+    { name = "uvicorn", marker = "extra == 'app'" },
+]
+provides-extras = ["app"]
+
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage" },
+    { name = "fastapi" },
     { name = "httpx2" },
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "typer" },
+    { name = "uvicorn" },
 ]
 
 [[package]]

@@ -12,6 +12,7 @@ export interface Components {
 export interface ErrorInfo {
   code: string;
   source: "input" | "base";
+  position: number;
   state: string;
 }
 export type ParseResult =
@@ -31,6 +32,7 @@ export class URLParseError extends TypeError implements ErrorInfo {
   constructor(result: Extract<ParseResult, { ok: false }>);
   code: string;
   source: "input" | "base";
+  position: number;
   state: string;
   trace: string[];
 }

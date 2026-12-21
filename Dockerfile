@@ -5,7 +5,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.10.5 /uv /usr/local/bin/uv
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev --extra app
 COPY urlens ./urlens
 COPY web ./web
 USER 65534:65534

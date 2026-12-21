@@ -1,5 +1,35 @@
 # URLens development status
 
+## Precision review follow-up, 21 December 2026
+
+The standalone Python parser now uses standard-library logic and bundled
+Unicode 18 mapping and joining data generated from idna 3.22. Its license
+is included. Python and JavaScript failures expose original scalar positions.
+The eight-case offline comparison adds per-field priorities, validation
+guidance and explicit missing-runtime handling. The parser remains independent
+of runtime comparisons. No upstream fixtures or browser baselines changed.
+
+- Python 3.12.7 `python -m unittest` passed 12 tests in 0.407 s. The same
+  suite passed with `-S` in 0.391 s. Both executed all 987 constructor and
+  2,676 domain rows with zero failures. The report worked with Node absent.
+- Python 3.12.12 with Node 24.20.0 and 26.15.1 passed verification. Pytest
+  reported 1,352 tests plus 13 subtests (1,365 JUnit entries), zero skips.
+  All ten measured modules reached 100% branch coverage. The first offset
+  implementation left 25 of 413 mutants alive. After simplifying offset
+  calculation and extending the mutation checks, all 398 core and analysis
+  mutations were detected. The Unicode module has branch and fixture checks
+  but is outside the mutation targets.
+- Both fuzz runs retained seed 2026 (10,000 grammar and 2,000 guided cases).
+  All 23 security scenarios passed. The strict 24,866-input audit found
+  zero differences on Node 26.15.1 and 14 on Node 24.20.0.
+- The Windows browser run passed all three playgrounds with zero snapshot
+  changes. Raw differences out of 453 remain 308 Chromium, 82 Firefox and
+  166 WebKit. There were 309 conflicting and 78 unmatched inputs.
+- Installed wheel and TypeScript ESM/CommonJS checks passed, including a
+  parser-only install without idna. Ruff and mypy passed. Docker was not
+  rerun after moving application requirements to the app extra.
+
+
 ## Windows browser regression checks
 
 The browser harness now checks the exact 309 conflicting inputs and outputs

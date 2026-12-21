@@ -16,6 +16,32 @@ this without fetching the destination.
 [Verification](#run-the-tests) · [Browser checks](#browser-checks) ·
 [Integration and deployment](#integration-and-deployment)
 
+## Offline judging with Python 3.12
+
+From the repository root, both commands run without installing packages.
+
+```sh
+python -m unittest
+python -m ssrfdiff report
+```
+
+The [standard-library suite](tests/test_stdlib.py) runs both WPT corpora,
+hostile inputs and differential contracts. The full suite below additionally
+checks the app, SDKs, fuzzing, coverage and mutation detection.
+
+The [offline report](ssrfdiff.py) compares eight named inputs with Python
+and, when available, Node. Each difference shows the field, reference and
+observed values, review priority and a suggested validation check. Missing
+Node produces an unavailable row with null differences. Python's splitter
+does not expose an origin, so that field is marked uncompared.
+
+For example, the numeric loopback case gives Python hostname `0x7f.1`
+and URLens hostname `127.0.0.1`. Review this **high** priority difference
+before applying a host allowlist. **Medium** covers credentials, path and
+query handling. **Low** covers fragments and serialization. Priorities
+describe fields and do not establish exploitability. An explicit default
+port and an omitted port can refer to the same endpoint.
+
 ## Playground
 
 From the repository root, start the local server with **uv**. Use **Node.js
@@ -55,16 +81,16 @@ and the cross-language comparisons.
 
 | Default verification                         |                  Result |
 | -------------------------------------------- | ----------------------: |
-| pytest                                       | 1,340 passed, 0 skipped |
+| pytest                                       | 1,352 passed, 13 subtests, 0 skipped |
 | Host regressions per SDK build               |           1,126 / 1,126 |
 | Python and JavaScript result comparisons     |           8,000 / 8,000 |
 | Offline security scenarios                   |                 23 / 23 |
 | Upstream URL constructor cases               |               987 / 987 |
 | Upstream internationalized domain cases      |           2,676 / 2,676 |
 | Seeded fuzz cases                            |           10,000 passed |
-| Branch coverage in the nine measured modules |                    100% |
+| Branch coverage in the ten measured modules |                    100% |
 | Coverage-guided comparisons with native Node |            2,000 passed |
-| Deliberate code changes detected             |               357 / 357 |
+| Deliberate code changes detected             |               398 / 398 |
 
 The separate [host audit](#reproduce-the-host-audit) passed all 24,866 cases
 on Node 26.15.1. Node 24.20.0 disagrees on 14 inputs. The strict
@@ -89,9 +115,15 @@ its JSON report.
 ```json
 {
   "ok": false,
-  "error": { "code": "port-range", "source": "input", "state": "port" }
+  "error": { "code": "port-range", "source": "input", "state": "port", "position": 20 }
 }
 ```
+
+Positions are zero-based Unicode scalar offsets into the original input or
+base. Host and range errors point to the start of the component. Invalid
+port characters and unpaired surrogates point to the offending character.
+The size limit points to the first excess scalar. A missing component can
+point to the end of input. See [offset tests](tests/test_stdlib.py).
 
 `inspect` also exits 1 for an invalid base or comparison URL. A valid URL
 blocked by policy still exits 0. The last command compares URLens, Python's
@@ -147,7 +179,7 @@ detects edits but cannot establish authorship.
 - [Mutation testing](mutate.py) changes one parser or analysis expression at a
   time and reruns targeted checks. Tests observe the conversion of numeric
   inputs at the IPv4 and port digit limits and verify a valid Punycode host
-  whose decoded label includes an underscore. All 357 changes were detected.
+  whose decoded label includes an underscore. All 398 changes were detected.
 - [Verification](verify.py) requires zero fixture mismatches, passing security
   scenarios, at least 95% branch coverage per measured module and at least 90%
   mutation detection. Coverage excludes the browser UI.
@@ -259,6 +291,10 @@ labels, unusual Punycode, Unicode versions and blob origins can differ from
 browsers. URL setters, mutable URLSearchParams, live blob registries, legacy
 encodings and navigation are outside scope.
 
+Both pinned fixture runners include every non-comment row and compare
+against upstream expectations. Neither corpus measures the excluded
+operations above. Those operations have no measured pass or failure count.
+
 ## Integration and deployment
 
 ### Try a partner webhook registration
@@ -278,7 +314,11 @@ or contacts a destination. Recheck policy and DNS at delivery time.
 ### Python parser
 
 Install `urlens-parser` in a clean Python 3.12 environment. The standalone
-parser depends only on idna. It runs offline.
+parser uses only the standard library and bundled Unicode 18 mapping and
+joining data. [The generator](generate_unicode.py) uses idna 3.22 only to
+rebuild those tables. The [table license](urlens/IDNA-LICENSE.md) ships in
+the wheel. Normalization and character properties use Python's Unicode
+database, so results can vary with the Python version.
 
 ```python
 from urlens import URL, parse, validate

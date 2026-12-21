@@ -13,11 +13,11 @@ VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["versi
 def build(kind: str) -> None:
     parser = kind == "parser"
     files = (
-        ("__init__", "core", "public")
+        ("__init__", "core", "public", "domain")
         if parser
         else ("analysis", "guard", "sdk", "security", "adapters")
     )
-    dependency = "idna==3.22" if parser else "urlens-parser==" + VERSION
+    dependencies = [] if parser else ["urlens-parser==" + VERSION]
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         package = root / "src" / "urlens"
@@ -26,6 +26,8 @@ def build(kind: str) -> None:
             shutil.copyfile(ROOT / "urlens" / (name + ".py"), package / (name + ".py"))
         if parser:
             (package / "py.typed").touch()
+            for asset in ("unicode18.json", "IDNA-LICENSE.md"):
+                shutil.copyfile(ROOT / "urlens" / asset, package / asset)
         # Package only the relevant public instructions from the project README.
         heading = "Python parser" if parser else "Python guard"
         readme = (ROOT / "README.md").read_text(encoding="utf8")
@@ -40,7 +42,7 @@ version="{VERSION}"
 description="URLens {"standalone offline URL parser" if parser else "optional SSRF guard extension"}"
 readme="README.md"
 requires-python=">=3.12"
-dependencies=["{dependency}"]
+dependencies={dependencies}
 [build-system]
 requires=["uv_build>=0.10.5,<0.11"]
 build-backend="uv_build"

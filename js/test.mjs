@@ -40,11 +40,15 @@ assert.equal(urls.length, 987);
 assert.equal(domains.length, 2676);
 for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
   const { parse, URL: Link, validate, URLParseError } = lib;
+  assert.equal(parse("  https://\u{1f30d}@x:1\t2z").error.position, 17);
+  assert.equal(parse("x", "  https://x:bad").error.position, 12);
+  assert.equal(parse("https://").error.position, 8);
+  assert.equal(parse("https://x/" + "a".repeat(1048566)).error.position, 4096);
   for (const rtl of ["א", "ا"]) {
     for (const sibling of ["1", "-"]) {
       for (const labels of [[rtl, sibling], [sibling, rtl]]) {
         const result = parse("https://" + labels.join("。") + ".test/");
-        assert.deepEqual(result.error, {code: "domain-idna", source: "input", state: "host"});
+        assert.deepEqual(result.error, {code: "domain-idna", source: "input", state: "host", position: 8});
       }
     }
   }

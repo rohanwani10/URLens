@@ -18,7 +18,12 @@ def test_audit_inventory():
 def test_host_rejection(value, code):
     result = parse(value)
     assert result["ok"] is False
-    assert result["error"] == {"state": "host", "source": "input", "code": code}
+    assert result["error"] == {
+        "position": 8,
+        "state": "host",
+        "source": "input",
+        "code": code,
+    }
 
 
 @pytest.mark.parametrize(
@@ -42,6 +47,7 @@ def test_bidi_siblings(rtl, sibling, reverse):
     result = parse("https://" + "。".join(labels) + ".test/")
     assert result["ok"] is False
     assert result["error"] == {
+        "position": 8,
         "state": "host",
         "source": "input",
         "code": "domain-idna",

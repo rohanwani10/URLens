@@ -45,6 +45,8 @@ def check():
 from urlens import URL,parse,validate
 assert URL('../guide','https://example.org/docs/a').pathname=='/guide'
 assert parse('bad')['ok'] is False and validate('x:a')
+assert importlib.util.find_spec('idna') is None
+assert URL('https://b\u00fccher.example/').hostname=='xn--bcher-kva.example'
 assert importlib.util.find_spec('urlens.guard') is None
 assert 'fastapi' not in sys.modules and 'urlens.adapters' not in sys.modules
 """,

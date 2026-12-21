@@ -18,22 +18,27 @@ def client():
 
 
 @pytest.mark.parametrize(
-    "args,source,state,code",
+    "args,source,state,code,position",
     [
-        ([""], "input", "scheme", "missing-scheme"),
-        (["https://[::1"], "input", "host", "ipv6-invalid"),
-        (["https://x:65536"], "input", "port", "port-range"),
-        (["child", "--base", "bad"], "base", "scheme", "missing-scheme"),
-        (["https://x", "--other", "https://x:no"], "input", "port", "port-invalid"),
+        ([""], "input", "scheme", "missing-scheme", 0),
+        (["https://[::1"], "input", "host", "ipv6-invalid", 8),
+        (["https://x:65536"], "input", "port", "port-range", 10),
+        (["child", "--base", "bad"], "base", "scheme", "missing-scheme", 0),
+        (["https://x", "--other", "https://x:no"], "input", "port", "port-invalid", 10),
     ],
 )
-def test_inspect_rejects_invalid_urls(args, source, state, code):
+def test_inspect_rejects_invalid_urls(args, source, state, code, position):
     result = CliRunner().invoke(cli, ["inspect", *args])
     assert result.exit_code == 1
     report = json.loads(result.stdout)
     error = report["comparison"]["second"] if "--other" in args else report["result"]
     assert error["ok"] is False
-    assert error["error"] == {"source": source, "state": state, "code": code}
+    assert error["error"] == {
+        "position": position,
+        "source": source,
+        "state": state,
+        "code": code,
+    }
 
 
 def test_ambiguous_authority():
@@ -51,6 +56,7 @@ def test_million_character_path():
         "code": "input-limit",
         "source": "input",
         "state": "preprocess",
+        "position": 4096,
     }
 
 

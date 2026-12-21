@@ -21,6 +21,7 @@ class Components(TypedDict):
 class ErrorInfo(TypedDict):
     code: str
     source: Literal["input", "base"]
+    position: int
     state: str
 
 
@@ -48,6 +49,7 @@ class URLParseError(ValueError):
         self.code = error["code"]
         self.source = error["source"]
         self.state = error["state"]
+        self.position = error["position"]
         self.trace = tuple(result["trace"])
         super().__init__(f"{self.source}/{self.state}: {self.code}")
 

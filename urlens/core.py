@@ -5,7 +5,7 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass
 
-import idna
+from urlens.domain import check_bidi, remap, valid_joiner
 
 DEFAULT = {"http": "80", "https": "443", "ftp": "21", "ws": "80", "wss": "443"}
 LIMIT = 4096
@@ -87,24 +87,25 @@ def _check_direction(label: str) -> None:
     # and Small Seal characters. Python 3.12's Unicode 15 database lacks
     # some of them. Use a class representative only for the bidi check.
     bidi = re.sub("[\U00030000-\U00033479\U0003d000-\U0003fc3f]", "L", label)
-    idna.core.check_bidi(bidi, check_ltr=True)
+    check_bidi(bidi)
 
 
 def _unicode_label(raw: str) -> str:
-    label = idna.uts46_remap(raw, std3_rules=False)
+    label = remap(raw)
     if label.startswith("xn--"):
         decoded = label[4:].encode("ascii").decode("punycode")
-        if decoded.isascii() or idna.uts46_remap(decoded, std3_rules=False) != decoded:
+        if decoded.isascii() or remap(decoded) != decoded:
             raise ValueError("domain-idna")
         label = decoded
     if label.isascii():
         return label
-    idna.core.check_initial_combiner(label)
+    if unicodedata.category(label[0]).startswith("M"):
+        raise UnicodeError("initial combining mark")
     # Preserve the label-specific error before checking joiner context.
     if any(unicodedata.bidirectional(c) in ("R", "AL", "AN") for c in label):
         _check_direction(label)
     for i, c in enumerate(label):
-        if c in "\u200c\u200d" and not idna.core.valid_contextj(label, i):
+        if c in "\u200c\u200d" and not valid_joiner(label, i):
             raise ValueError("domain-joiner")
     return label
 
@@ -361,15 +362,58 @@ def parse(value: str, base: str | None = None) -> dict:
     return _parse(value, base)
 
 
+def _position(raw: str, state: str, code: str, parent: Record | None) -> int:
+    """Map the failed component back to raw scalar offsets, only on rejection."""
+    if code == "input-limit":
+        return LIMIT if isinstance(raw, str) else 0
+    if code == "non-scalar":
+        return next(re.finditer("[\ud800-\udfff]", raw)).start()
+    start = len(raw) - len(raw.lstrip(TRIM))
+    if state not in ("host", "file-host", "port"):
+        return start
+    indices = [i for i in range(start, len(raw.rstrip(TRIM))) if raw[i] not in "\t\r\n"]
+    s = "".join(raw[i] for i in indices)
+    indices.append(len(raw.rstrip(TRIM)))
+    scheme = re.match("[a-zA-Z][a-zA-Z0-9+.-]*:", s)
+    first = scheme.end() if scheme else 0
+    protocol = s[: first - 1].lower() if scheme else getattr(parent, "scheme", "")
+    rest = s[first:]
+    if protocol in DEFAULT:
+        rest = rest.replace("\\", "/")
+        first += len(rest) - len(rest.lstrip("/"))
+        rest = rest.lstrip("/")
+    else:
+        first += 2
+        rest = rest[2:]
+    authority = rest.partition("/")[0].partition("?")[0].partition("#")[0]
+    if state == "file-host":
+        return indices[first]
+    offset = authority.rfind("@") + 1
+    if state == "port":
+        offset = authority.rfind(":") + 1
+        if code == "port-invalid":
+            offset += next(
+                i for i, c in enumerate(authority[offset:]) if c not in "0123456789"
+            )
+    return indices[first + offset]
+
+
 def _parse(value: str, base: str | None, parent: Record | None = None) -> dict:
     trace: list[str] = []
 
     def step(name):
         trace.append(name)
 
-    source = "base" if base is not None else "input"
+    b = None
+    source = "base"
+    raw = value
     try:
-        b = construct(base, None, step) if base is not None else parent
+        if base is not None:
+            raw = base
+            b = construct(base, None, step)
+        else:
+            b = parent
+        raw = value
         source = "input"
         step(source)
         r = construct(value, b, step)
@@ -385,6 +429,16 @@ def _parse(value: str, base: str | None, parent: Record | None = None) -> dict:
     except ValueError as e:
         return dict(
             ok=False,
-            error=dict(code=str(e), source=source, state=trace[-1]),
+            error=dict(
+                code=str(e),
+                source=source,
+                state=trace[-1],
+                position=_position(
+                    raw,
+                    trace[-1],
+                    str(e),
+                    b,
+                ),
+            ),
             trace=trace,
         )

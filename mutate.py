@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from tests import corpus
+from tests import corpus, test_stdlib
 from tests import test_host_regressions as hosts
 from tests import test_precision as suite
 from urlens import analysis, core
@@ -70,6 +70,8 @@ def check(module):
             patch.object(suite, "parse", module.parse),
             patch.object(suite, "core", module),
         ):
+            with patch.object(test_stdlib, "parse", module.parse):
+                test_stdlib.OfflineContracts().test_original_scalar_offsets()
             suite.test_numeric_conversion_budget()
             suite.test_limits()
             suite.test_parser_contract()

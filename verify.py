@@ -14,6 +14,7 @@ from tests.corpus import run, run_idna
 
 MODULES = (
     "core",
+    "domain",
     "analysis",
     "guard",
     "simulation",
@@ -76,6 +77,16 @@ def main():
         report["revision"] = Path("tests/rev.txt").read_text().strip()
         report["wpt"] = run()
         report["idna"] = run_idna()
+        for name in ("wpt", "idna"):
+            result = report[name]
+            passed = result["passed"]
+            failed = len(result["failures"])
+            excluded = result.get("unsupported", 0)
+            total = passed + failed + excluded
+            print(
+                f"{name.upper()} {passed}/{total} ({passed / max(1, total):.2%}), {failed} failed, {excluded} unsupported",
+                flush=True,
+            )
         cov = Coverage(branch=True, source=["urlens"])
         cov.erase()
         check = subprocess.run(

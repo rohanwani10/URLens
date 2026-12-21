@@ -363,6 +363,37 @@ function origin(r) {
 export function parse(value, base = null) {
   return parseWithParent(value, base, null);
 }
+// Positions count Unicode scalars in the unmodified source, even after trimming.
+function errorPosition(raw, state, code, parent) {
+  if (code === "input-limit") return typeof raw === "string" ? 4096 : 0;
+  const chars = Array.from(raw);
+  if (code === "non-scalar") return chars.findIndex(c => /[\ud800-\udfff]/u.test(c));
+  let start = 0, end = chars.length;
+  while (start < end && chars[start] <= " ") start++;
+  if (!["host", "file-host", "port"].includes(state)) return start;
+  while (end > start && chars[end-1] <= " ") end--;
+  const indices = [], clean = [];
+  for (let i = start; i < end; i++) {
+    if ("\t\r\n".includes(chars[i])) continue;
+    indices.push(i);
+    clean.push(chars[i]);
+  }
+  indices.push(end);
+  let first = clean.join("").match(/^[a-zA-Z][a-zA-Z0-9+.-]*:/)?.[0].length ?? 0;
+  if (state === "file-host") return indices[first+2];
+  const protocol = first ? clean.slice(0, first-1).join("").toLowerCase() : parent?.scheme;
+  const special = defaults.has(protocol);
+  if (special) {
+    while (clean[first] === "/" || clean[first] === "\\") first++;
+  } else first += 2;
+  let offset = first;
+  for (let i = first; i < clean.length && !(special ? "/\\?#" : "/?#").includes(clean[i]); i++) {
+    if (clean[i] === (state === "port" ? ":" : "@")) offset = i+1;
+  }
+  if (code === "port-invalid") while (/[0-9]/.test(clean[offset])) offset++;
+  return indices[offset];
+}
+
 function parseWithParent(value, base, parent) {
   const trace = [],
     step = (s) => trace.push(s);
@@ -385,7 +416,7 @@ function parseWithParent(value, base, parent) {
     if (!(e instanceof SyntaxError)) throw e;
     return {
       ok: false,
-      error: { code: e.message, source, state: trace.at(-1) },
+      error: { code: e.message, source, state: trace.at(-1), position: errorPosition(source === "base" ? base : value, trace.at(-1), e.message, parent) },
       trace,
     };
   }
