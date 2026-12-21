@@ -28,12 +28,16 @@ def build(kind: str) -> None:
             (package / "py.typed").touch()
             for asset in ("unicode18.json", "IDNA-LICENSE.md"):
                 shutil.copyfile(ROOT / "urlens" / asset, package / asset)
-        # Package only the relevant public instructions from the project README.
+        # Each distribution includes only its own section of the integration guide.
         heading = "Python parser" if parser else "Python guard"
-        readme = (ROOT / "README.md").read_text(encoding="utf8")
-        section = readme.split(f"### {heading}\n", 1)[1].split("\n### ", 1)[0]
+        guide = ROOT / "DEPLOYMENT.md"
+        text = guide.read_text(encoding="utf8")
+        _, _, body = text.partition(f"### {heading}\n")
+        section = body.partition("\n### ")[0].strip()
+        if not section:
+            raise ValueError(f"Missing or empty '### {heading}' section in {guide}")
         (root / "README.md").write_text(
-            f"# URLens {heading}\n\n{section.strip()}\n", encoding="utf8"
+            f"# URLens {heading}\n\n{section}\n", encoding="utf8"
         )
         (root / "pyproject.toml").write_text(
             f"""[project]

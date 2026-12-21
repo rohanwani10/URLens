@@ -1,5 +1,13 @@
 # URLens development status
 
+## SDK packaging follow-up, 21 December 2026
+
+The builder now reads the Python parser and guard sections from DEPLOYMENT.md.
+`uv run --locked build_sdk.py` produced both wheels and source archives.
+Both wheel descriptions were checked. The isolated Python and TypeScript
+package checks passed, followed by 1,355 tests, 23 subtests and 403/403
+detected mutations in `uv run verify.py`.
+
 ## Judge follow-up and regression replay, 21 December 2026
 
 Port parsing now separates the first colon outside IPv6 brackets after
