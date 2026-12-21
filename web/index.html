@@ -1,0 +1,195 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <script src="/assets/theme.js"></script>
+    <title>URLens · URL Playground</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script defer src="/assets/app.js"></script>
+    <link rel="stylesheet" href="/assets/theme.css" />
+  </head>
+  <body>
+    <header>
+      <div class="top shell">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#191c20" />
+            <path
+              d="M22 22l6 6M13 18l4-4"
+              stroke="white"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="16"
+              cy="16"
+              r="8"
+              stroke="white"
+              stroke-width="3"
+              fill="none"
+            /></svg
+          >URLens
+        </div>
+        <span class="version">v1.1.0</span>
+        <span class="local" title="No requests to submitted URLs"
+          >Offline analysis</span
+        >
+        <button type="button" id="theme-toggle" aria-label="Switch theme">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+            />
+          </svg></button
+        ><a href="/developers/" class="guide"
+          ><svg viewBox="0 0 24 24">
+            <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" /></svg
+          >Developer Guide
+          <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg
+        ></a>
+      </div>
+    </header>
+    <main class="shell">
+      <aside>
+        <div class="line">
+          <h2>Examples</h2>
+          <span id="count"></span
+          ><button
+            type="button"
+            id="expandExamples"
+            aria-expanded="false"
+            aria-controls="library"
+          >
+            Show all
+          </button>
+        </div>
+        <div class="library" id="library">
+          <div class="presets" id="examples"><small>Parser cases</small></div>
+          <div class="presets" id="public"><small>Real URLs</small></div>
+        </div>
+      </aside>
+      <section>
+        <form id="form">
+          <div class="line">
+            <h1>URL Playground</h1>
+            <button
+              type="button"
+              id="toggle"
+              aria-controls="options"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+                <circle cx="9" cy="7" r="2" />
+                <circle cx="15" cy="17" r="2" /></svg
+              >Options
+            </button>
+          </div>
+          <div class="entry">
+            <div class="inputBox">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3"
+                />
+              </svg>
+              <input
+                id="url"
+                aria-label="URL or reference"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="Paste a URL or relative reference"
+              />
+              <button
+                id="clear"
+                type="button"
+                aria-label="Clear URL"
+                title="Clear URL"
+              >
+                <svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+              </button>
+            </div>
+            <button class="primary">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 4l14 8-14 8z" fill="currentColor" /></svg
+              >Analyze
+            </button>
+          </div>
+          <div id="options" hidden>
+            <label
+              >Base URL<input id="base" placeholder="https://example.org/"
+            /></label>
+            <label>Compare with<input id="other" /></label>
+            <label
+              >Allowed hosts<input
+                id="allow"
+                placeholder="example.org, docs.example.org"
+            /></label>
+          </div>
+          <div id="notice" role="status"></div>
+          <div class="result">
+            <div class="line">
+              <div class="resultLabel">
+                <strong id="outputLabel">Parsed URL</strong
+                ><span id="status" role="status"></span>
+              </div>
+              <button type="button" id="copy">
+                <svg viewBox="0 0 24 24">
+                  <rect x="8" y="8" width="12" height="13" rx="2" />
+                  <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11h2" /></svg
+                ><span>Copy</span>
+              </button>
+            </div>
+            <div id="href"></div>
+            <div id="legend"></div>
+          </div>
+        </form>
+        <nav id="nav" aria-label="Analysis views"></nav>
+        <select id="mobileView" aria-label="Analysis view"></select>
+        <div id="out"></div>
+      </section>
+    </main>
+    <script type="application/json" id="public-links">
+      [
+        [
+          "GitHub",
+          "https://github.com/python/cpython/blob/main/README.rst",
+          "",
+          "https://GitHub.com:443/python/cpython/blob/main/README.rst",
+          "Default HTTPS port"
+        ],
+        [
+          "Wikipedia",
+          "https://en.wikipedia.org/wiki/São_Paulo",
+          "",
+          "https://en.wikipedia.org/wiki/S%C3%A3o_Paulo",
+          "UTF-8 path"
+        ],
+        [
+          "Google Maps",
+          "https://www.google.com/maps/search/?api=1&query=New+York",
+          "",
+          "https://www.google.com/maps/search/?api=1&query=New%20York",
+          "Query spaces"
+        ],
+        [
+          "YouTube",
+          "https://www.youtube.com/watch?v=jNQXAC9IVRw&t=10s",
+          "",
+          "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+          "Timestamp parameter"
+        ],
+        [
+          "MDN",
+          "https://developer.mozilla.org/en-US/docs/Web/API/URL#examples",
+          "https://developer.mozilla.org/en-US/docs/Web/API/",
+          "URL#examples",
+          "Relative fragment"
+        ]
+      ]
+    </script>
+  </body>
+</html>

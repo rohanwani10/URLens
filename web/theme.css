@@ -1,0 +1,128 @@
+:root {
+  color-scheme: light;
+  --ink: #191c20;
+  --muted: #60676f;
+  --edge: #e0e3e5;
+  --line: #eceeef;
+  --page: #f6f7f7;
+  --surface: #ffffff;
+  --output: #fafafa;
+  --hover: #f1f3f4;
+  --strong: #151719;
+  --secondary: #444b53;
+  --quiet: #747c84;
+  --soft: #9ca3aa;
+  --inverse: #ffffff;
+  --action-hover: #34383c;
+  --focus: #54606a;
+  --reason: #a43d43;
+  --danger: #c23e4b;
+  --warn: #974505;
+  --allow-bg: #e0f7ec;
+  --allow: #097450;
+  --deny-bg: #ffe8e9;
+  --deny: #bd303d;
+  --warn-bg: #fff1dc;
+  --warn-text: #a15609;
+  --scheme: #424b54;
+  --host: #2166cf;
+  --path: #018172;
+  --query: #b96807;
+  --fragment: #be4040;
+  --credentials: #bc3f4b;
+  --rail: #bfc5ca;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f1f3f5;
+  --muted: #b2b9c2;
+  --edge: #35393f;
+  --line: #2c3036;
+  --page: #101214;
+  --surface: #191c20;
+  --output: #15181b;
+  --hover: #25292e;
+  --strong: #ffffff;
+  --secondary: #ced3d9;
+  --quiet: #a4adb7;
+  --soft: #878e97;
+  --inverse: #141619;
+  --action-hover: #d5d9dd;
+  --focus: #abb7c4;
+  --reason: #ff9b9e;
+  --danger: #ff8d96;
+  --warn: #ffbc79;
+  --allow-bg: #12372e;
+  --allow: #73e2b5;
+  --deny-bg: #432329;
+  --deny: #ff999f;
+  --warn-bg: #402f1b;
+  --warn-text: #ffc47c;
+  --scheme: #c9d1da;
+  --host: #77b5ff;
+  --path: #54d9bd;
+  --query: #ffba64;
+  --fragment: #ff8b83;
+  --credentials: #ff9da5;
+  --rail: #515860;
+}
+
+#theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+}
+#theme-toggle:hover {
+  background: var(--line);
+}
+#theme-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+#theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+[data-theme="dark"] .moon,
+[data-theme="light"] .sun {
+  display: none;
+}
+[data-theme="dark"] .brand svg {
+  filter: invert(1);
+}
+@media (max-width: 720px) {
+  #theme-toggle {
+    margin-left: auto;
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 360px) {
+  .top,
+  header {
+    gap: 6px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .guide {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .guide svg {
+    display: none;
+  }
+}
