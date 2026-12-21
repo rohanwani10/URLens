@@ -350,11 +350,14 @@ function origin(r) {
   return defaults.has(r.scheme) ? r.scheme + "://" + endpoint(r) : "null";
 }
 export function parse(value, base = null) {
+  return parseWithParent(value, base, null);
+}
+function parseWithParent(value, base, parent) {
   const trace = [],
     step = (s) => trace.push(s);
   let source = base === null ? "input" : "base";
   try {
-    const parent = base === null ? null : construct(base, null, step);
+    if (base !== null) parent = construct(base, null, step);
     source = "input";
     step(source);
     const record = construct(value, parent, step);
@@ -387,19 +390,26 @@ export class URLParseError extends TypeError {
     this.trace = result.trace;
   }
 }
+const records = new WeakMap();
+function initialize(instance, result) {
+  if (!result.ok) throw new URLParseError(result);
+  records.set(instance, result.record);
+  Object.assign(instance, result.record, {
+    href: result.href,
+    origin: result.origin,
+    searchParams: result.searchParams,
+  });
+  return Object.freeze(instance);
+}
 export class URL {
   constructor(value, base) {
-    const result = parse(value, base);
-    if (!result.ok) throw new URLParseError(result);
-    Object.assign(this, result.record, {
-      href: result.href,
-      origin: result.origin,
-      searchParams: result.searchParams,
-    });
-    Object.freeze(this);
+    initialize(this, parse(value, base));
   }
   resolve(reference) {
-    return new URL(reference, this.href);
+    return initialize(
+      Object.create(URL.prototype),
+      parseWithParent(reference, null, records.get(this)),
+    );
   }
   toString() {
     return this.href;

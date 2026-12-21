@@ -12,7 +12,17 @@ from coverage import Coverage
 
 from tests.corpus import run, run_idna
 
-MODULES = ("core", "analysis", "guard", "simulation", "security", "sdk", "public")
+MODULES = (
+    "core",
+    "analysis",
+    "guard",
+    "simulation",
+    "security",
+    "sdk",
+    "public",
+    "production",
+    "api",
+)
 
 
 def security_report(suite):

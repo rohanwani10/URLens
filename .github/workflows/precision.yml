@@ -18,6 +18,8 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy --check-untyped-defs urlens
+      - run: docker build -t urlens:smoke .
+      - run: uv run --locked smoke_container.py
       - run: uv run --locked build_sdk.py
       - run: npm pack --pack-destination ../dist
         working-directory: js

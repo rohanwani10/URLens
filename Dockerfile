@@ -8,7 +8,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 COPY urlens ./urlens
 COPY web ./web
-COPY report.json ./
 USER 65534:65534
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn","urlens.api:app","--host","0.0.0.0"]
+HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/.venv/bin/python","-c","import http.client as h; c=h.HTTPConnection('127.0.0.1',8000,timeout=3); c.request('GET','/readyz'); exit(c.getresponse().status != 200)"]
+CMD ["/app/.venv/bin/uvicorn","urlens.production:create_app","--factory","--host","0.0.0.0","--no-access-log","--no-proxy-headers","--limit-concurrency","64","--timeout-keep-alive","5"]

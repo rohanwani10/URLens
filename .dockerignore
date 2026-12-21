@@ -8,3 +8,6 @@ __pycache__
 clean-*
 js/node_modules/
 dist/
+.env*
+report.json
+*.tmp

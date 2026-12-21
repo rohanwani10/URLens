@@ -18,7 +18,7 @@ The suite checks hash-pinned upstream data, independent numeric and DNS boundari
 
 ### Mutation evidence
 
-The previous suite tested 46 comparison inversions in the parser. The new campaign runs 294 parser and 42 analysis mutations, each in a fresh module namespace. It checks the unmodified module first. Compile and load failures abort the campaign. Parser mutants face the limit, contract, file, form, boundary and both corpus checks. Analysis mutants face policy and evidence assertions. Checks stop at the first failure for each mutation. The harness restores the AST after each change. The record includes the exact source location, change and first outcome.
+The previous suite tested 46 comparison inversions in the parser. The new campaign runs 295 parser and 42 analysis mutations, each in a fresh module namespace. It checks the unmodified module first. Compile and load failures abort the campaign. Parser mutants face the limit, contract, file, form, boundary and both corpus checks. Analysis mutants face policy and evidence assertions. Checks stop at the first failure for each mutation. The harness restores the AST after each change. The record includes the exact source location, change and first outcome.
 
 | Change | Detected | Generated |
 | --- | ---: | ---: |
@@ -30,10 +30,10 @@ The previous suite tested 46 comparison inversions in the parser. The new campai
 | Replace right addition operand with left | 36 | 36 |
 | Replace appended string with empty string | 7 | 7 |
 | Substitute arithmetic operator | 6 | 6 |
-| Return None | 25 | 25 |
-| **Total** | **334** | **336** |
+| Return None | 26 | 26 |
+| **Total** | **335** | **337** |
 
-Detection was 99.40%. Assertions caught 275 changes and runtime exceptions exposed 59. Two integer changes survived and remain in the denominator. Allowing twelve significant digits instead of eleven in the IPv4 helper still exceeds the 32-bit numeric range even in octal. Allowing a six-digit significant decimal port still exceeds 65535. Both later range checks remain active. This is targeted mutation testing. It excludes adapters, UI and test infrastructure. The first expanded run detected 320 of 332 changes. The final denominator changed as domain code evolved.
+Detection was 99.41%. Assertions caught 275 changes and runtime exceptions exposed 60. Two integer changes survived and remain in the denominator. Allowing twelve significant digits instead of eleven in the IPv4 helper still exceeds the 32-bit numeric range even in octal. Allowing a six-digit significant decimal port still exceeds 65535. Both later range checks remain active. This is targeted mutation testing. It excludes adapters, UI and test infrastructure. The first expanded run detected 320 of 332 changes. The final denominator changed as domain code and parsed-base resolution evolved.
 
 ## Code quality (20%)
 

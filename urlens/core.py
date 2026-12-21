@@ -315,6 +315,10 @@ def search_params(query):
 
 
 def parse(value: str, base: str | None = None) -> dict:
+    return _parse(value, base)
+
+
+def _parse(value: str, base: str | None, parent: Record | None = None) -> dict:
     trace: list[str] = []
 
     def step(name):
@@ -322,7 +326,7 @@ def parse(value: str, base: str | None = None) -> dict:
 
     source = "base" if base is not None else "input"
     try:
-        b = construct(base, None, step) if base is not None else None
+        b = construct(base, None, step) if base is not None else parent
         source = "input"
         step(source)
         r = construct(value, b, step)

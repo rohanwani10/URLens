@@ -1,8 +1,10 @@
+import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,7 +31,7 @@ class Query(BaseModel):
     ] = Field(default_factory=list, max_length=32)
 
 
-def replay(doc):
+def replay(doc: dict) -> bool:
     try:
         fresh = analyze(**Query.model_validate(doc["request"]).model_dump())
         return canonical(fresh) == canonical(doc)
@@ -37,7 +39,7 @@ def replay(doc):
         return False
 
 
-def strict_json(raw):
+def strict_json(raw: bytes | bytearray):
     def unique(items):
         obj = dict(items)
         if len(obj) != len(items):
@@ -60,14 +62,21 @@ def strict_json(raw):
     return payload
 
 
-@app.middleware("http")
-async def limit(request: Request, call_next):
+async def checked_request(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+    max_bytes: int = 2_000_000,
+) -> Response:
     if request.method == "POST":
         data = bytearray()
-        async for chunk in request.stream():
-            data.extend(chunk)
-            if len(data) > 2_000_000:
-                return JSONResponse({"detail": "Body too large"}, 413)
+        try:
+            async with asyncio.timeout(10):
+                async for chunk in request.stream():
+                    if len(data) + len(chunk) > max_bytes:
+                        return JSONResponse({"detail": "Body too large"}, 413)
+                    data.extend(chunk)
+        except TimeoutError:
+            return JSONResponse({"detail": "Request timeout"}, 408)
         try:
             # Reject malformed Unicode and deeply nested JSON before validation.
             strict_json(data)
@@ -77,6 +86,9 @@ async def limit(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.middleware("http")(checked_request)
 
 
 @app.post("/api/analyze")

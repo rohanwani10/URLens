@@ -18,6 +18,12 @@ assert.equal(urls.length, 987);
 assert.equal(domains.length, 2676);
 for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
   const { parse, URL: Link, validate, URLParseError } = lib;
+  const expanded = new Link("https://example.org/" + "é".repeat(700));
+  assert.equal(expanded.href.length, 4220);
+  assert.equal(expanded.resolve("child").href, "https://example.org/child");
+  assert.equal(expanded.resolve("?q").resolve("#f").href, expanded.href + "?q#f");
+  assert.throws(() => expanded.resolve("x".repeat(4097)), URLParseError);
+  assert.equal(parse("child", expanded.href).error.code, "input-limit");
   assert.equal(
     new Link("../guide", "https://abc.org/a/b").href,
     "https://abc.org/guide",

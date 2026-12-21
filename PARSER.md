@@ -1,5 +1,10 @@
 # URLens parser for Python
 
+Each raw URL, base or reference is limited to 4096 Unicode scalar values.
+Percent encoding can produce a longer href. Use `page.resolve(reference)`
+to reuse a parsed base, including when its serialized href exceeds the input
+limit. Passing that long href back as a new raw string still fails the limit.
+
 A synchronous, offline URL parser. Requires Python 3.12+ and idna 3.22. No Node, FastAPI or service is required for parsing.
 
 Install the release wheel from the directory containing it.

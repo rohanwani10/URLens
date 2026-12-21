@@ -71,10 +71,18 @@ Open [the playground](http://127.0.0.1:8742/) or
 `uv run --locked fuzz.py` to repeat just the fuzz campaign. CI also checks
 formatting, Ruff and mypy.
 
-To run in Docker, verify first to generate the dashboard report, then use
-`docker build -t urlens .` and `docker run --rm -p 127.0.0.1:8742:8000 urlens`.
 Keep this local developer service on loopback. It has no authentication, tenant
 isolation or request rate limits.
+
+## Production API
+
+Docker starts the authenticated API only. See [deployment and monitoring](PRODUCTION.md)
+for required credentials, resource limits, isolation and rollback. Build and
+exercise an isolated container with temporary test credentials using
+`docker build -t urlens:smoke .` followed by `uv run --locked smoke_container.py`.
+Run `uv run --locked benchmark.py` for the separate loopback benchmark.
+Regression tests cover [production controls](tests/test_production.py) and
+[resolution of percent-expanded bases](tests/test_public.py).
 
 ## SSRF controls
 

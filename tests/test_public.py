@@ -33,3 +33,16 @@ def test_optional_parts():
     assert "secret" not in repr(URL("https://user:secret@example.org/"))
     assert validate("file:///docs")
     assert json.loads(json.dumps(parse("https://example.org/")))["ok"]
+
+
+@pytest.mark.parametrize("character,count", [("é", 700), ("😀", 4076)])
+def test_resolve_expanded_base(character, count):
+    raw = "https://example.org/" + character * count
+    page = URL(raw)
+    assert len(page.href) > 4096
+    assert page.resolve("child").href == "https://example.org/child"
+    assert page.resolve("?q").resolve("#f").href == page.href + "?q#f"
+    assert page.resolve("child") == URL("child", raw)
+    assert parse("child", page.href)["error"]["code"] == "input-limit"
+    with pytest.raises(URLParseError, match="input-limit"):
+        page.resolve("a" * 4097)

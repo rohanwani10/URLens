@@ -3,7 +3,7 @@
 from dataclasses import dataclass, fields
 from typing import Literal, TypedDict, cast
 
-from .core import parse as _parse
+from .core import Record, _parse
 
 
 class Components(TypedDict):
@@ -80,7 +80,9 @@ class URL:
     search_params: str
 
     def __init__(self, value: str, base: str | None = None):
-        result = parse(value, base)
+        self._initialize(parse(value, base))
+
+    def _initialize(self, result: ParseResult) -> None:
         if not result["ok"]:
             raise URLParseError(result)
         parts = {
@@ -99,4 +101,8 @@ class URL:
         return f"URL(origin={self.origin!r})"
 
     def resolve(self, reference: str) -> "URL":
-        return URL(reference, self.href)
+        # Percent encoding can make a valid base longer than the raw input limit.
+        parent = Record(**{f.name: getattr(self, f.name) for f in fields(Record)})
+        resolved = object.__new__(URL)
+        resolved._initialize(cast(ParseResult, _parse(reference, None, parent)))
+        return resolved
