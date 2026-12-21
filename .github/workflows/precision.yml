@@ -1,0 +1,34 @@
+name: Precision
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci --prefix js
+      - run: npm run build --prefix js
+      - run: git diff --exit-code -- js/lib web/developers/urlens.js web/developers/NOTICES.txt
+      - run: uv run --locked verify.py
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy --check-untyped-defs urlens
+      - run: uv run --locked build_sdk.py
+      - run: npm pack --pack-destination ../dist
+        working-directory: js
+      - run: uv run --locked check_packages.py
+      - run: uvx twine check --strict dist/*.whl dist/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: precision
+          path: report.json
