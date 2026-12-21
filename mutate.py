@@ -72,6 +72,7 @@ def check(module):
         ):
             with patch.object(test_stdlib, "parse", module.parse):
                 test_stdlib.OfflineContracts().test_original_scalar_offsets()
+                test_stdlib.OfflineContracts().test_repeated_port_separator()
             suite.test_numeric_conversion_budget()
             suite.test_limits()
             suite.test_parser_contract()

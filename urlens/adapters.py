@@ -7,7 +7,7 @@ import subprocess
 from threading import BoundedSemaphore
 from urllib.parse import urljoin, urlsplit
 
-from .core import parse
+from .core import DEFAULT, parse
 
 NODE_SLOTS = BoundedSemaphore(4)
 
@@ -38,7 +38,7 @@ try {
  const [main,...fragment]=href.split('#');
  const query=main.indexOf('?');
  result={ok:true,origin,query:query<0?null:main.slice(query+1),fragment:fragment.length?fragment.join('#'):null,href,hostname,port,username,password,pathname,scheme:u.protocol.slice(0,-1)};
-} catch {}
+} catch (error) { result.error = error.name; }
 console.log(JSON.stringify({version:process.version,result}));
 """
 
@@ -61,7 +61,7 @@ def python_split(url: str, base: str | None) -> dict:
             pathname=value.path,
         )
     except ValueError:
-        return {"ok": False}
+        return {"ok": False, "error": "ValueError"}
 
 
 # Priority for validator review, not an assertion that the URL is malicious.
@@ -90,6 +90,28 @@ GUIDANCE = {
     "fragment": ("low", "Fragment serialization differs. Check client-side routing."),
     "href": ("low", "Full serialization differs. Inspect the component differences."),
 }
+
+
+def _difference(field, reference, observed):
+    severity, guidance = GUIDANCE[field]
+    result = {
+        "field": field,
+        "reference": reference[field],
+        "observed": observed[field],
+    }
+    if field == "port":
+        # Compare only the port here. Host and scheme have independent findings.
+        def effective(row):
+            return row["port"] or DEFAULT.get(row["scheme"])
+
+        result["effective_reference"] = effective(reference)
+        result["effective_observed"] = effective(observed)
+        if reference["scheme"] == observed["scheme"] and effective(
+            reference
+        ) == effective(observed):
+            severity = "low"
+            guidance = "Explicit and omitted defaults give the same port. Check the host separately."
+    return {**result, "severity": severity, "guidance": guidance}
 
 
 def matrix(url: str, base: str | None = None) -> dict:
@@ -142,14 +164,10 @@ def matrix(url: str, base: str | None = None) -> dict:
             if val.get("ok") == reference["ok"]
             else ["ok"]
         )
+        # Native exception classes are useful context, not comparable parser codes.
+        if not val["ok"] and "error" in val:
+            row["error"] = {"type": val.pop("error")}
         row["differences"] = [
-            {
-                "field": field,
-                "severity": GUIDANCE[field][0],
-                "guidance": GUIDANCE[field][1],
-                "reference": reference[field],
-                "observed": val[field],
-            }
-            for field in row["delta"]
+            _difference(field, reference, val) for field in row["delta"]
         ]
     return rows

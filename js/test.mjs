@@ -42,6 +42,14 @@ for (const [format, lib] of Object.entries({ esm, cjs, browser })) {
   const { parse, URL: Link, validate, URLParseError } = lib;
   assert.equal(parse("  https://\u{1f30d}@x:1\t2z").error.position, 17);
   assert.equal(parse("x", "  https://x:bad").error.position, 12);
+  for (const [url, position] of [
+    ["http://x:1:2", 10], ["http://x:a:80", 9], ["http://x:80:80", 11],
+    ["https://u:p@[::1]:4:3", 19], ["custom://x:1:2", 12],
+  ]) {
+    assert.deepEqual(parse(url).error, {
+      code: "port-invalid", state: "port", source: "input", position,
+    }, url);
+  }
   assert.equal(parse("https://").error.position, 8);
   assert.equal(parse("https://x/" + "a".repeat(1048566)).error.position, 4096);
   for (const rtl of ["א", "ا"]) {

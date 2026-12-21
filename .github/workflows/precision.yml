@@ -59,6 +59,8 @@ jobs:
       - run: npm run build --prefix js
       - run: git diff --exit-code -- js/lib web/developers/urlens.js web/developers/NOTICES.txt
       - run: uv run --locked verify.py
+      - name: Capture loopback measurements
+        run: uv run --locked benchmark.py > benchmark.jsonl
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy --check-untyped-defs urlens
@@ -77,4 +79,6 @@ jobs:
         if: always()
         with:
           name: precision
-          path: report.json
+          path: |
+            report.json
+            benchmark.jsonl

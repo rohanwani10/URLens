@@ -1,16 +1,27 @@
 """Frozen rejection expectations from the offline host audit."""
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
+from audit_hosts import cases
 from urlens import parse
 
 CASES = json.loads(Path(__file__).with_name("host_regressions.json").read_text("ascii"))
 
 
 def test_audit_inventory():
+    # Check provenance without deriving any expected rejection from the parser.
+    generated = {value for value, base in cases() if base is None}
+    assert all(value in generated for value, _ in CASES)
+    assert Counter(code for _, code in CASES) == {
+        "domain-idna": 940,
+        "invalid-ace": 122,
+        "ipv4-range": 62,
+        "domain-joiner": 2,
+    }
     assert len(CASES) == len({value for value, _ in CASES}) == 1126
 
 

@@ -4,6 +4,7 @@ __pycache__/
 .hypothesis/
 .coverage*
 report.json
+/benchmark.jsonl
 browser-*.json
 *.tmp
 pytest-cache-files-*/

@@ -172,6 +172,17 @@ class Record:
         return out
 
 
+def _port_separator(host):
+    # Only colons inside an IPv6 literal belong to the hostname.
+    if not host.startswith("["):
+        return host.find(":")
+    try:
+        end = host.index("]")
+    except ValueError:
+        raise ValueError("ipv6-invalid") from None
+    return host.find(":", end)
+
+
 def authority(r, raw, step):
     auth, at, host = raw.rpartition("@")
     if at:
@@ -179,12 +190,9 @@ def authority(r, raw, step):
         user, _, pw = auth.partition(":")
         r.username, r.password = encode(user, USER), encode(pw, USER)
     step("host")
-    h, sep, p = (
-        host.rpartition(":")
-        if ":" in host and "]" not in host.rsplit(":", 1)[1]
-        else (host, "", "")
-    )
-    if not h and (at or sep or r.scheme in DEFAULT):
+    colon = _port_separator(host)
+    h, p = (host[:colon], host[colon + 1 :]) if colon >= 0 else (host, "")
+    if not h and (at or colon >= 0 or r.scheme in DEFAULT):
         raise ValueError("host-missing")
     r.hostname = hostname(h, r.scheme in DEFAULT)
     if p:
@@ -390,7 +398,7 @@ def _position(raw: str, state: str, code: str, parent: Record | None) -> int:
         return indices[first]
     offset = authority.rfind("@") + 1
     if state == "port":
-        offset = authority.rfind(":") + 1
+        offset += _port_separator(authority[offset:]) + 1
         if code == "port-invalid":
             offset += next(
                 i for i, c in enumerate(authority[offset:]) if c not in "0123456789"

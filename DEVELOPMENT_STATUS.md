@@ -1,5 +1,28 @@
 # URLens development status
 
+## Judge follow-up and regression replay, 21 December 2026
+
+Port parsing now separates the first colon outside IPv6 brackets after
+userinfo. Python and the three JS builds agree on repeated separators.
+The 32-case offline report includes relative bases, effective port comparisons
+and native exception types. See [evidence](EVIDENCE.md) for sources, measured
+browser conflicts and the two-minute benchmark. Extended integration notes
+moved to [the deployment guide](DEPLOYMENT.md). No fixture or baseline changed.
+
+- Python 3.12.7 ran 15 unittest methods in 0.968 s. All 987 constructors and
+  2,676 IDNA rows passed. The missing-Node subprocess also passed.
+- Python 3.12.12 and Node 24.20.0 passed `uv run verify.py` with 1,355 tests,
+  23 subtests, 100% branches across the ten measured modules, 10,000 seeded
+  cases, 2,000 guided comparisons and 403/403 mutations detected. The first
+  implementation left four survivors. Added offset tests and simplified the
+  bracket check. One intermediate guard run returned `parser-unavailable`
+  instead of `unsupported-redirect`. The isolated rerun passed with the
+  original assertions, timeout and guard logic.
+- The offline report counted 14 high, 8 medium and 20 low field differences
+  with both runtimes available. The Node 24 strict host audit still exits 1
+  with 14 differences. Default Windows browser checks passed with 309
+  conflicting inputs and zero baseline changes. No new Node 26 result claimed.
+
 ## Precision review follow-up, 21 December 2026
 
 The standalone Python parser now uses standard-library logic and bundled

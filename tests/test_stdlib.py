@@ -21,12 +21,46 @@ class OfflineContracts(unittest.TestCase):
         print(
             f"WPT constructors {results['passed']}/987 ({results['passed'] / 987:.2%})"
         )
+        for failure in results["failures"]:
+            print("tests/wpt.json", failure["index"], ascii(failure))
         self.assertEqual(results, {"passed": 987, "unsupported": 0, "failures": []})
 
     def test_domain_fixtures(self):
         results = run_idna()
         print(f"WPT domains {results['passed']}/2676 ({results['passed'] / 2676:.2%})")
+        for value, expected, actual in results["failures"]:
+            print(
+                "tests/idna.json",
+                ascii(value),
+                "expected",
+                ascii(expected),
+                "got",
+                ascii(actual),
+            )
         self.assertEqual(results, {"passed": 2676, "failures": []})
+
+    def test_repeated_port_separator(self):
+        for url, position in [
+            ("http://x:1:2", 10),
+            ("http://x:a:80", 9),
+            ("http://x:80:80", 11),
+            ("https://u:p@[::1]:4:3", 19),
+            ("custom://x:1:2", 12),
+            (" http://\U0001f30d@x:1\t:2", 14),
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(
+                    parse(url)["error"],
+                    dict(
+                        code="port-invalid",
+                        state="port",
+                        source="input",
+                        position=position,
+                    ),
+                )
+        self.assertEqual(parse("//x:1:2", "https://a/")["error"]["position"], 5)
+        self.assertEqual(parse("a", "http://x:1:2")["error"]["source"], "base")
+        self.assertEqual(parse("https://[::1]:443/")["href"], "https://[::1]/")
 
     def test_original_scalar_offsets(self):
         for url, code, offset in [
@@ -37,6 +71,10 @@ class OfflineContracts(unittest.TestCase):
             ("https://", "host-missing", 8),
             ("https://x:bad\\z:1", "port-invalid", 10),
             ("custom://x:1z?q:2", "port-invalid", 12),
+            ("custom://:9", "host-missing", 9),
+            ("http:x:bad", "port-invalid", 7),
+            ("http:[bad]", "ipv6-invalid", 5),
+            ("http://[::1", "ipv6-invalid", 7),
             ("file://[bad]/x", "ipv6-invalid", 7),
             ("https://a@b@[::1::]/", "ipv6-invalid", 12),
             ("https://a\x00b/", "domain-invalid", 8),
@@ -103,7 +141,7 @@ class OfflineContracts(unittest.TestCase):
         )
         data = json.loads(output)
         self.assertEqual(data["unavailable"], ["Node"])
-        self.assertEqual(len(data["cases"]), 8)
+        self.assertEqual(len(data["cases"]), 32)
         for case in data["cases"]:
             self.assertIsNone(case["runtimes"]["Node"]["differences"])
 
@@ -126,6 +164,40 @@ class OfflineContracts(unittest.TestCase):
             self.assertEqual(
                 matrix("https://x:65536")["SpecCore"]["error"]["position"], 10
             )
+
+    @patch.dict(os.environ, PATH="")
+    def test_effective_port_severity(self):
+        for name, default in [
+            ("HTTP default port", "80"),
+            ("IPv6 default port", "443"),
+        ]:
+            rows = matrix(CASES[name])
+            port = next(
+                d for d in rows["Python"]["differences"] if d["field"] == "port"
+            )
+            self.assertEqual(port["severity"], "low")
+            self.assertEqual(port["effective_reference"], default)
+            self.assertEqual(port["effective_observed"], default)
+        ref = matrix("https://x/")["SpecCore"]["result"]
+        with patch(
+            "urlens.adapters.python_split", return_value={**ref, "port": "8443"}
+        ):
+            (finding,) = matrix("https://x/")["Python"]["differences"]
+        self.assertEqual(finding["severity"], "high")
+        self.assertEqual(finding["effective_observed"], "8443")
+
+    @patch.dict(os.environ, PATH="")
+    def test_relative_and_rejected_examples(self):
+        cases = {case["name"]: case for case in report()["cases"]}
+        relative = cases["relative encoded parent"]
+        self.assertEqual(relative["base"], "https://example.org/docs/")
+        rows = relative["runtimes"]
+        self.assertEqual(rows["SpecCore"]["result"]["pathname"], "/guide")
+        self.assertEqual(rows["Python"]["result"]["pathname"], "/docs/%2e%2e/guide")
+        rejected = cases["repeated port"]["runtimes"]
+        self.assertEqual(rejected["SpecCore"]["error"]["position"], 10)
+        self.assertEqual(rejected["Python"]["error"]["type"], "ValueError")
+        self.assertEqual(rejected["Python"]["delta"], [])
 
     def test_origin_delta(self):
         ref = matrix("https://x/")["SpecCore"]["result"]

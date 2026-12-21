@@ -176,6 +176,12 @@ function host(raw, special) {
   if (!domain) fail("host-missing");
   return ipv4(domain);
 }
+// Accept either a string or the scalar array used for original offsets.
+function portSeparator(host) {
+  if (host[0] !== "[") return host.indexOf(":");
+  const end = host.indexOf("]");
+  return end < 0 ? -1 : host.indexOf(":", end + 1);
+}
 function authority(r, raw, special, step) {
   const at = raw.lastIndexOf("@");
   if (at !== -1) {
@@ -186,8 +192,8 @@ function authority(r, raw, special, step) {
     raw = raw.slice(at + 1);
   }
   step("host");
-  const colon = raw.lastIndexOf(":"),
-    hasPort = colon > raw.lastIndexOf("]");
+  const colon = portSeparator(raw),
+    hasPort = colon >= 0;
   const name = hasPort ? raw.slice(0, colon) : raw;
   if (!name && (at !== -1 || hasPort || special)) fail("host-missing");
   r.hostname = host(name, special);
@@ -387,9 +393,11 @@ function errorPosition(raw, state, code, parent) {
     while (clean[first] === "/" || clean[first] === "\\") first++;
   } else first += 2;
   let offset = first;
-  for (let i = first; i < clean.length && !(special ? "/\\?#" : "/?#").includes(clean[i]); i++) {
-    if (clean[i] === (state === "port" ? ":" : "@")) offset = i+1;
+  let stop = first;
+  for (; stop < clean.length && !(special ? "/\\?#" : "/?#").includes(clean[stop]); stop++) {
+    if (clean[stop] === "@") offset = stop + 1;
   }
+  if (state === "port") offset += portSeparator(clean.slice(offset, stop)) + 1;
   if (code === "port-invalid") while (/[0-9]/.test(clean[offset])) offset++;
   return indices[offset];
 }
