@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <script src="/assets/theme.js"></script>
+    <title>URLens · Developer guide</title>
+    <link rel="stylesheet" href="guide.css" />
+    <script type="module" src="guide.js"></script>
+    <link rel="stylesheet" href="/assets/theme.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#191c20" />
+          <g stroke="white" fill="none" stroke-width="3" stroke-linecap="round">
+            <circle cx="16" cy="16" r="8" />
+            <path d="M22 22l6 6M14 18l4-4" />
+          </g></svg
+        >URLens</a
+      ><span>Developer guide</span
+      ><button type="button" id="theme-toggle" aria-label="Switch theme">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+        </svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+          />
+        </svg></button
+      ><a href="/">Playground ↗</a>
+    </header>
+    <main>
+      <nav>
+        <small>VERSION 1.1.0</small><a href="#start">Quickstart</a
+        ><a href="#try">Live parser</a><a href="#api">API reference</a
+        ><a href="#recipes">Integrations</a
+        ><a href="#limits">Limits &amp; security</a>
+      </nav>
+      <article>
+        <section id="start">
+          <small>STANDALONE PARSER</small>
+          <h1>Parse URLs locally.</h1>
+          <p>
+            Resolve a reference, inspect its components or handle invalid input.
+            The parser runs inside your app without contacting the destination.
+          </p>
+          <div id="tabs" aria-label="Language"></div>
+          <h2>Install</h2>
+          <p id="requirements"></p>
+          <div class="code">
+            <button data-copy="install">Copy</button>
+            <pre id="install"></pre>
+          </div>
+          <h2>Parse your first URL</h2>
+          <div class="code">
+            <button data-copy="sample">Copy</button>
+            <pre id="sample"></pre>
+          </div>
+          <p>Expected output <code>https://example.org/guide</code></p>
+        </section>
+        <section id="try">
+          <small>INTERACTIVE EXAMPLE</small>
+          <h2>Try the browser module</h2>
+          <p>
+            Edit either field. The result comes directly from the JavaScript
+            bundle on this page.
+          </p>
+          <label for="input">URL or reference</label
+          ><input
+            id="input"
+            value="../guide?q=URLens#api"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <label for="base">Base URL (optional)</label
+          ><input
+            id="base"
+            value="https://Example.org:443/docs/start"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button id="invalid">Invalid port</button>
+          <button id="reset">Reset</button>
+          <div id="status" role="status"></div>
+          <pre id="result"></pre>
+        </section>
+        <section id="api">
+          <small>REFERENCE</small>
+          <h2>One interface, three entry points</h2>
+          <dl>
+            <dt>URL(value, base?)</dt>
+            <dd>
+              Immutable URL object. In JavaScript use <code>new URL</code> with
+              the imported class. Invalid input throws
+              <code>URLParseError</code> with code, source, state and trace.
+            </dd>
+            <dt>parse(value, base?)</dt>
+            <dd>
+              Returns a result with <code>ok</code> and <code>trace</code>.
+              Success includes href, origin, record and searchParams. Failure
+              includes <code>error.code</code>, <code>error.source</code> and
+              <code>error.state</code>. In Python use dictionary keys.
+            </dd>
+            <dt>validate(value, base?)</dt>
+            <dd>
+              Returns a boolean indicating whether parsing succeeds. Relative
+              input requires a valid base.
+            </dd>
+            <dt>page.resolve(reference)</dt>
+            <dd>
+              Returns a new URL relative to the current one. Use
+              <code>page.href</code> for the serialized string.
+            </dd>
+          </dl>
+          <h2>URL fields</h2>
+          <dl>
+            <dt>scheme, hostname, port</dt>
+            <dd>
+              Scheme without a colon. Hostname may be absent. Port is a string,
+              empty for omitted or default ports.
+            </dd>
+            <dt>username, password</dt>
+            <dd>
+              Encoded credentials. Avoid logging URLs or records that may
+              contain secrets.
+            </dd>
+            <dt>pathname, query, fragment, opaque</dt>
+            <dd>
+              Query and fragment omit their leading delimiter. Absent values use
+              None or null, while a present empty delimiter gives an empty
+              string. Opaque is a boolean.
+            </dd>
+            <dt>href, origin, searchParams</dt>
+            <dd>
+              Serialized URL, serialized origin and form-encoded query string.
+              The Python URL object names the last field
+              <code>search_params</code>.
+            </dd>
+          </dl>
+        </section>
+        <section id="recipes">
+          <small>RECIPES</small>
+          <h2>Handle invalid input</h2>
+          <p id="recipeName"></p>
+          <div class="code">
+            <button data-copy="recipe">Copy</button>
+            <pre id="recipe"></pre>
+          </div>
+          <p>
+            Use the language selector above to switch recipes. CommonJS users
+            can also use
+            <code>const { parse } = require("urlens-parser")</code>.
+          </p>
+        </section>
+        <section id="limits">
+          <small>BOUNDARIES</small>
+          <h2>Limits &amp; security</h2>
+          <p>
+            Each input and base accepts up to 4,096 Unicode scalar values.
+            Supported schemes include HTTP(S), WS(S), FTP, file and custom
+            schemes. Legacy encodings, mutable setters and live blob registries
+            are outside scope. Unicode handling and failure codes may vary
+            across runtimes.
+          </p>
+          <p>
+            Parse success alone cannot authorize an outbound request. Use a
+            separate policy and trusted transport. The optional Python guard SDK
+            also requires Node and application adapters. Never send credentials
+            to a demo.
+          </p>
+          <a href="NOTICES.txt">Third-party notices</a>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>
