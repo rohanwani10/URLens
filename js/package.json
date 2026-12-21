@@ -1,0 +1,35 @@
+{
+  "name": "urlens-parser",
+  "version": "1.1.0",
+  "type": "module",
+  "description": "Offline URLens parser for browsers, Node.js and TypeScript",
+  "files": [
+    "lib"
+  ],
+  "main": "./lib/index.cjs",
+  "module": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/index.d.ts",
+        "default": "./lib/index.js"
+      },
+      "require": {
+        "types": "./lib/index.d.cts",
+        "default": "./lib/index.cjs"
+      }
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs",
+    "prepack": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "tr46": "7.0.0",
+    "typescript": "5.9.3"
+  }
+}
