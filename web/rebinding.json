@@ -1,0 +1,17 @@
+﻿{
+  "url": "https://docs.example.org/start",
+  "allow": ["docs.example.org"],
+  "max_redirects": 1,
+  "observations": [
+    {
+      "host": "docs.example.org",
+      "answers": ["93.184.216.34"],
+      "status": 302,
+      "location": "/next"
+    },
+    {
+      "host": "docs.example.org",
+      "answers": ["10.0.0.5"]
+    }
+  ]
+}

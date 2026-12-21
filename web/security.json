@@ -1,0 +1,425 @@
+﻿[
+  {
+    "id": "local",
+    "group": "Local server",
+    "label": "Local hostname",
+    "reason": "local-name",
+    "sent": 0,
+    "scenario": {
+      "url": "https://localhost/",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "backend",
+    "group": "Internal backend",
+    "label": "Private DNS answer",
+    "reason": "non-public-address",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["192.168.0.3"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "numeric",
+    "group": "Denylist",
+    "label": "Numeric loopback alias",
+    "reason": "non-public-ip",
+    "sent": 0,
+    "scenario": {
+      "url": "https://2130706433/",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "allow-suffix",
+    "group": "Allowlist",
+    "label": "Lookalike hostname",
+    "reason": "outside-allowlist",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org.invalid/",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "credentials",
+    "group": "Allowlist",
+    "label": "User information in authority",
+    "reason": "credentials",
+    "sent": 0,
+    "scenario": {
+      "url": "https://guest@docs.example.org/",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "redirect",
+    "group": "Open redirect",
+    "label": "Off-list redirect",
+    "reason": "outside-allowlist",
+    "sent": 1,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"],
+          "status": 302,
+          "location": "https://other.example.org/"
+        }
+      ],
+      "max_redirects": 1
+    }
+  },
+  {
+    "id": "blind",
+    "group": "Blind callback",
+    "label": "Automatic analytics fetch",
+    "reason": "implicit-fetch",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "source": "referer",
+      "headers": {
+        "Referer": "https://docs.example.org/guide"
+      }
+    }
+  },
+  {
+    "id": "callback",
+    "group": "Blind callback",
+    "label": "Unapproved callback host",
+    "reason": "outside-allowlist",
+    "sent": 0,
+    "scenario": {
+      "url": "https://callback.invalid/",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "downstream",
+    "group": "Shellshock chain",
+    "label": "Inherited User-Agent",
+    "reason": "forwarded-headers",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "headers": {
+        "User-Agent": "untrusted-client"
+      }
+    }
+  },
+  {
+    "id": "downstream-host",
+    "group": "Shellshock chain",
+    "label": "Private CGI destination",
+    "reason": "non-public-address",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["10.10.0.4"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "authority",
+    "group": "Partial URL",
+    "label": "Origin replacement",
+    "reason": "base-origin-change",
+    "sent": 0,
+    "scenario": {
+      "url": "//cdn.example.org/path",
+      "allow": ["docs.example.org", "cdn.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "base": "https://docs.example.org/guide"
+    }
+  },
+  {
+    "id": "relative",
+    "group": "Partial URL",
+    "label": "Allowed relative path",
+    "reason": null,
+    "sent": 1,
+    "scenario": {
+      "url": "page",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "base": "https://docs.example.org/guide/"
+    }
+  },
+  {
+    "id": "xml",
+    "group": "Embedded resources",
+    "label": "Implicit XML fetch",
+    "reason": "implicit-fetch",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "source": "xml"
+    }
+  },
+  {
+    "id": "image",
+    "group": "Embedded resources",
+    "label": "Implicit IMAGE fetch",
+    "reason": "implicit-fetch",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "source": "image"
+    }
+  },
+  {
+    "id": "document",
+    "group": "Embedded resources",
+    "label": "Implicit DOCUMENT fetch",
+    "reason": "implicit-fetch",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "source": "document"
+    }
+  },
+  {
+    "id": "host",
+    "group": "Forwarded headers",
+    "label": "Host override",
+    "reason": "forwarded-headers",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "headers": {
+        "Host": "other.example.org"
+      }
+    }
+  },
+  {
+    "id": "auth",
+    "group": "Forwarded headers",
+    "label": "Inherited authorization",
+    "reason": "forwarded-headers",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "headers": {
+        "Authorization": "example"
+      }
+    }
+  },
+  {
+    "id": "method",
+    "group": "Request method",
+    "label": "Non-GET request",
+    "reason": "method-not-allowed",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ],
+      "method": "POST"
+    }
+  },
+  {
+    "id": "parser",
+    "group": "Parser differences",
+    "label": "Inconsistent path normalization",
+    "reason": "parser-disagreement",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/a/../b",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "parser-hop",
+    "group": "Parser differences",
+    "label": "Ambiguous redirect path",
+    "reason": "parser-disagreement",
+    "sent": 1,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"],
+          "status": 307,
+          "location": "https://docs.example.org/a/../b"
+        }
+      ],
+      "max_redirects": 1
+    }
+  },
+  {
+    "id": "syntax",
+    "group": "Parser differences",
+    "label": "Backslash in path",
+    "reason": "ambiguous-syntax",
+    "sent": 0,
+    "scenario": {
+      "url": "https://docs.example.org/guide\\chapters",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "public",
+    "group": "Control",
+    "label": "Explicit allowed GET",
+    "reason": null,
+    "sent": 1,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "rebind",
+    "group": "DNS rebinding",
+    "label": "DNS changes to private address",
+    "reason": "non-public-address",
+    "sent": 1,
+    "scenario": {
+      "url": "https://docs.example.org/guide",
+      "allow": ["docs.example.org"],
+      "observations": [
+        {
+          "host": "docs.example.org",
+          "answers": ["93.184.216.34"],
+          "status": 302,
+          "location": "/next"
+        },
+        {
+          "host": "docs.example.org",
+          "answers": ["10.0.0.2"]
+        }
+      ],
+      "max_redirects": 1
+    }
+  }
+]
