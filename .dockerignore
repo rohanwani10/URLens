@@ -1,0 +1,10 @@
+.venv
+.git
+.*_cache
+__pycache__
+**/__pycache__
+.hypothesis
+*.zip
+clean-*
+js/node_modules/
+dist/
