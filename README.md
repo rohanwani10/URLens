@@ -2,6 +2,10 @@
 
 **Code Olympics Winter 2026 · Precision** · Offline URL parser and test suite
 
+[Live playground](https://urlens-mu.vercel.app/) ·
+[Interactive API docs](https://urlens-mu.vercel.app/docs) ·
+[Developer guide](https://urlens-mu.vercel.app/developers/)
+
 URLens parses and normalizes URLs in Python and JavaScript. The CLI and
 playground show the parser trace, compare runtimes and explain why a destination
 passes or fails a separate policy check.
@@ -12,33 +16,115 @@ reads `trusted.example` as the username, converts the numeric host to
 succeeds. The destination policy blocks it. The CLI, playground and tests do
 this without fetching the destination.
 
-[Playground](#playground) · [CLI](#try-to-break-it) ·
+[Quick setup](#run-and-test-locally) · [Design decisions](#main-design-decisions) ·
+[AI use](#how-ai-tools-were-used) · [CLI](#try-to-break-it) ·
 [Verification](#run-the-tests) · [Browser checks](#browser-checks) ·
 [Integration and deployment](DEPLOYMENT.md)
 
-## Judge quick start
+## Discipline: Precision
 
-1. Run `python -m unittest` with Python 3.12 for both pinned corpora and the offline contracts.
-2. Run `python -m ssrfdiff report` and inspect the first case. The host changes to loopback.
-   Both ports mean 443, so only the host warrants high priority here.
-3. Try the [prebuilt CommonJS parser](js/lib/index.cjs) with Node 22+.
-   Save the file as `index.cjs` using **Download raw file** on GitHub,
-   or use the included copy from the repository root as shown below.
+URLens is a submission for the **Precision** discipline at Code Olympics
+Winter 2026. Its goal is to make URL interpretation correct, reproducible and
+explainable, especially when different runtimes interpret an ambiguous URL
+differently. Correctness is measured against independent fixtures, boundary
+assertions and adversarial tests rather than a subjective demo.
+
+## Run and test locally
+
+Prerequisites: Git, [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer.
+Use Node 26.15.1 (see [.node-version](.node-version)) for the strict host audit.
+Python 3.12 and the project dependencies are managed by uv.
 
 ```sh
-node -e "console.log(require('./js/lib/index.cjs').parse('https://trusted.example@0x7f.1:443/x/../y').href)"
+git clone https://github.com/rohanwani10/URLens.git
+cd URLens
+uv sync --locked --python 3.12
 ```
 
-Expected output is `https://trusted.example@127.0.0.1/y`. For a standalone
-download, replace `./js/lib/index.cjs` with `./index.cjs`. The bundle includes
-its dependencies. See [third-party notices](js/lib/NOTICES.txt).
+If you already have the repository, run the commands from its root.
 
-[Evidence and regression sources](EVIDENCE.md) · [Browser build](web/developers/urlens.js)
+**Start the application:**
 
-**AI assistance.** OpenAI Codex reviewed the submission, implemented the
-multi-colon port diagnostics and report updates, added regression tests,
-reorganized documentation and ran the checks recorded in the evidence guide.
-The pinned WPT files supply the upstream expectations.
+```sh
+uv run --locked uvicorn urlens.api:app --host 127.0.0.1 --port 8742
+```
+
+Open http://127.0.0.1:8742/ for the playground or
+http://127.0.0.1:8742/docs for interactive API testing.
+
+**Run the complete verification suite** in another terminal from the repository
+root (the server is not required):
+
+```sh
+uv run verify.py
+```
+
+This runs the independent fixture checks, pytest, JavaScript tests, fuzzing,
+branch coverage and mutation testing, and writes the measured `report.json`.
+See [Run the tests](#run-the-tests) for results and optional checks.
+
+## Judge quick start
+
+1. Open the [live playground](https://urlens-mu.vercel.app/) and select **Loopback**. No account or download is required.
+2. To test the Python backend directly, open [Swagger UI at `/docs`](https://urlens-mu.vercel.app/docs).
+   Expand **POST /api/analyze**, select **Try it out**, replace the request body with the JSON below and select **Execute**.
+
+```json
+{"url":"https://trusted.example@0x7f.1:443/x/../y"}
+```
+
+Expect HTTP 200. The normalized `result.href` is `https://trusted.example@127.0.0.1/y`.
+The parser accepts the URL, but `policy.decision` is `block` because the URL
+contains credentials and a non-public IP address.
+
+### Test the live API from a terminal
+
+Use only sample data with the public API. For sensitive URLs, run the
+[local playground](#playground). The [OpenAPI schema](https://urlens-mu.vercel.app/openapi.json)
+lists the available endpoints.
+
+**PowerShell**
+
+```powershell
+$base = 'https://urlens-mu.vercel.app'
+$body = '{"url":"https://trusted.example@0x7f.1:443/x/../y"}'
+$response = Invoke-RestMethod -Method Post -Uri "$base/api/analyze" -ContentType 'application/json' -Body $body
+$response.result.href
+$response.policy.decision
+```
+
+**Bash or zsh**
+
+```sh
+curl -fsS https://urlens-mu.vercel.app/api/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://trusted.example@0x7f.1:443/x/../y"}'
+```
+
+[Evidence and regression sources](EVIDENCE.md) · [Browser build](web/developers/urlens.js) ·
+[Third-party notices](js/lib/NOTICES.txt)
+
+## Main design decisions
+
+| Decision | Why |
+| --- | --- |
+| Independent parser in Python and JavaScript | Expose deterministic URL records and positioned errors without relying on the native runtime being compared. |
+| Separate runtime adapters and UI | Compare Python, Node and browser interpretations without changing the core parser's output. |
+| Keep parsing and security policy separate | A syntactically valid URL can still be blocked by destination policy. Static checks alone cannot guarantee SSRF protection. |
+| Never fetch input destinations | Analyze URLs offline; simulate DNS and redirect observations instead of making outbound requests. |
+| Independent fixtures and assertions | Use pinned WPT expectations, handwritten boundary cases, cross-language parity and fuzzing; preserve failures rather than silently excluding them. |
+| Reproducible evidence | Record inputs, results, runtime versions, coverage and mutation outcomes so judges can replay checks and inspect discrepancies. |
+
+## How AI tools were used
+
+OpenAI Codex was used as a development assistant to review the implementation,
+implement the multi-colon port diagnostics and report updates, add regression
+tests, reorganize documentation and run the checks recorded in the
+[evidence guide](EVIDENCE.md). AI was used during development, not as a URL
+parser or a correctness oracle at runtime. The pinned WPT files provide the
+upstream expectations, and independent assertions and executable tests provide
+the evidence for correctness. No AI API key or model is required to run or test
+URLens.
 
 ## Offline judging with Python 3.12
 
@@ -84,17 +170,18 @@ Open the [playground](http://127.0.0.1:8742/) and try **Normalization**,
 browser, Python and Node with URLens. In **Evidence**, edit a saved result and
 verify it again. **Tests** reads the latest local `report.json`.
 
-The [API docs](http://127.0.0.1:8742/docs) and
+The [local API docs at `/docs`](http://127.0.0.1:8742/docs) and
 [developer guide](http://127.0.0.1:8742/developers/) use the same server. Keep
 it on loopback. It has no authentication.
 
 ## Run the tests
 
-Install **uv** and select the Node version in [.node-version](.node-version).
+Install **uv** and Node 22 or newer (the version in [.node-version](.node-version)
+is recommended for stricter runtime comparisons).
 Run one command from the repository root.
 
 ```sh
-uv run --locked verify.py
+uv run verify.py
 ```
 
 uv provisions Python 3.12 and the locked dependencies on first use. The
@@ -102,7 +189,7 @@ JavaScript bundles are included. No npm install, API keys, Docker or running
 server are needed. The command prints the result and writes `report.json` with
 fixture failures, coverage, fuzz seed and individual mutation outcomes.
 
-The following run used Windows, Python 3.12.12 and Node 24.20.0. The
+The last recorded completed run used Windows, Python 3.12.12 and Node 24.20.0. The
 counts below overlap. For example, pytest includes the Python host regressions
 and the cross-language comparisons.
 
@@ -240,7 +327,7 @@ loopback port and block external page requests.
 
 ```sh
 npm ci --prefix js
-node js/node_modules/playwright/cli.js install --only-shell chromium firefox webkit
+npm exec --prefix js -- playwright install --only-shell chromium firefox webkit
 uv run --locked browser_check.py
 ```
 

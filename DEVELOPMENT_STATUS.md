@@ -1,5 +1,34 @@
 # URLens development status
 
+## Submission README update, 21 December 2026
+
+Added explicit Precision discipline, setup/run/test instructions, design decisions
+and AI-tool disclosure to the README. Preserved the existing live API guide,
+measured results, strict-check failures and limitations. No parser, adapter,
+UI, fixture or test assertion changed.
+
+- Windows, Python 3.12.12 and Node 24.20.0: `uv run verify.py` started and
+  passed 987/987 WPT URL constructors and 2,676/2,676 IDNA cases. Pytest
+  stalled after 55 passed items. An isolated reproduction of
+  `tests/test_guard.py::test_offline_surfaces` timed out in Windows asyncio's
+  internal socket-pair `accept()` during TestClient startup in this sandbox.
+  Both runs were interrupted; the full verification did not complete and
+  `report.json` retained its `running` state. No new full-suite pass is claimed.
+- `uv run python -m unittest`: 15 tests passed, including both pinned corpora.
+- `node js/test.mjs`: 987 constructor, 2,676 domain and 1,126 host regression
+  cases passed in ESM, CommonJS and browser-module builds, with no failures.
+- Rerun `uv run verify.py` in a normal local terminal for a fresh full report.
+
+## Live API quick start
+
+The README now links to the deployed playground, Swagger UI, developer guide
+and OpenAPI schema. All four returned HTTP 200 without authentication.
+PowerShell and curl requests to `POST /api/analyze` returned
+`https://trusted.example@127.0.0.1/y` and the policy decision `block`.
+The Playwright installation command passed a dry run. With Python 3.12.12
+and Node 24.20.0, `uv run verify.py` passed 1,355 tests and 23 subtests
+and detected 403/403 mutations. Only documentation changed.
+
 ## SDK packaging follow-up, 21 December 2026
 
 The builder now reads the Python parser and guard sections from DEPLOYMENT.md.
